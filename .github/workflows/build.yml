@@ -19,16 +19,22 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('**/*.gradle.kts','gradle/libs.versions.toml') }}
           restore-keys: gradle-
-      - name: Decode keystore
-        run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > grably.keystore
+      # Throwaway key: push builds and E2E never touch the release keystore.
+      # Only release.yml uses the real secrets, so no artifact from this
+      # workflow can install over a published Grably.
+      - name: Generate throwaway signing key
+        run: |
+          keytool -genkeypair -keystore throwaway.keystore -storepass throwaway -keypass throwaway \
+            -alias throwaway -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=Grably CI throwaway"
       - name: Unit tests (download sheet quality logic)
         run: ./gradlew :core:download:desktopTest --tests "*SegmentedDownloadTest*" :core:downloadsheet:desktopTest --tests "*DefaultChoiceTest*" --tests "*AudioSortingTest*" --tests "*QualityBadgeTest*" --tests "*BatchPickTest*" :core:common:desktopTest --tests "*UrlsAndFormatTest*" --tests "*UpdateVersionTest*" --stacktrace
       - name: Build signed release
         env:
-          RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/grably.keystore
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/throwaway.keystore
+          RELEASE_KEYSTORE_PASSWORD: throwaway
+          RELEASE_KEY_ALIAS: throwaway
+          RELEASE_KEY_PASSWORD: throwaway
         run: ./gradlew :app:assembleRelease --stacktrace
       - name: Rename APK
         if: always()
@@ -40,10 +46,10 @@ jobs:
           ls -lh *.apk || true
       - name: Build fake newer APK for updater E2E (same signer, versionCode+1)
         env:
-          RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/grably.keystore
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/throwaway.keystore
+          RELEASE_KEYSTORE_PASSWORD: throwaway
+          RELEASE_KEY_ALIAS: throwaway
+          RELEASE_KEY_PASSWORD: throwaway
         run: |
           python3 - <<'PYEOF'
           import pathlib,re
@@ -65,7 +71,12 @@ jobs:
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: Grably-APK, path: "*.apk", if-no-files-found: warn}
+        with: {name: Grably-APK, path: "Grably_v*.apk\napp-x86_64.apk", if-no-files-found: warn}
+      # E2E fixture only, signed with the throwaway key above: it cannot
+      # install over a real Grably and is not part of the APK artifact.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: Grably-E2E-fixture, path: Grably_fake_update.apk, if-no-files-found: warn}
   e2e:
     needs: build
     runs-on: ubuntu-latest
@@ -74,6 +85,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: {name: Grably-APK}
+      - uses: actions/download-artifact@v4
+        with: {name: Grably-E2E-fixture}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
