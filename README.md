@@ -116,7 +116,7 @@ Grably **لا يستخدم yt-dlp ولا يضمّنه** — لا بايثون و
 
 ```bash
 git clone https://github.com/DrAhmedElghazaly/Grably.git
-cd grably
+cd Grably
 ./gradlew :app:assembleRelease
 ```
 
@@ -190,7 +190,6 @@ Grably is not on Google Play; official builds come only from this repository's R
   download-later, and duplicate detection.
 - **In-app updates:** checks GitHub Releases on launch (once a day at most), shows the
   version and release notes, downloads and installs in-app; manual check in Settings → About.
-- **No bloat:** no player, browser, gallery, music, VPN, ads, accounts, or analytics.
 
 ### Supported sites
 
@@ -214,7 +213,7 @@ Requires JDK 21 and the Android SDK.
 
 ```bash
 git clone https://github.com/DrAhmedElghazaly/Grably.git
-cd grably
+cd Grably
 ./gradlew :app:assembleRelease
 ```
 
