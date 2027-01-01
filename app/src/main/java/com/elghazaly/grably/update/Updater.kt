@@ -37,13 +37,13 @@ object Updater {
     private const val THROTTLE_MS = 24L * 60 * 60 * 1000
 
     /**
-     * Test-only endpoint override (E2E against a fake release): accepted only
-     * for loopback URLs (adb reverse), never persisted, and the downloaded
-     * APK still has to pass the signature/package/version checks above.
+     * Test-only endpoint override (E2E against a fake release): debug builds
+     * only, accepted only for loopback URLs (adb reverse), never persisted,
+     * and the downloaded APK still has to pass the checks above.
      */
     @Volatile var testApiUrl: String? = null
         set(value) {
-            field = value?.takeIf {
+            field = if (!BuildConfig.DEBUG) null else value?.takeIf {
                 it.startsWith("http://127.0.0.1") || it.startsWith("http://localhost")
             }
         }

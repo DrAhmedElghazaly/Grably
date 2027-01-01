@@ -63,20 +63,24 @@ tap_tab "الإعدادات" || FAIL=1; shot ar-3-settings; alive ar-settings
 need "إعدادات التنزيل" "الإشعارات" "المظهر"
 grep -q "محرك المواقع الأخرى" ui.xml && { echo "ENGINE CARD STILL PRESENT"; FAIL=1; }
 adb shell input swipe 540 1800 540 700 400; sleep 2; shot ar-3b-settings-about
-need "بواسطة أحمد الغزالي" "Grably 1.4.0" "التحقق من التحديثات"
+V=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
+need "بواسطة أحمد الغزالي" "Grably $V" "التحقق من التحديثات"
 adb shell input swipe 540 700 540 1800 400; sleep 2
 
 # ---- In-app updater vs fake newer release (loopback GitHub API shape) ----
 if [ -f Grably_fake_update.apk ]; then
-  mkdir -p fake_rel && cp Grably_fake_update.apk fake_rel/Grably_v1.4.1.apk
-  python3 - <<'PYEOF'
-import hashlib, json
-data=open('fake_rel/Grably_v1.4.1.apk','rb').read()
-rel=[{"tag_name":"v1.4.1","name":"Grably 1.4.1-beta","draft":False,"prerelease":True,
+  FAKE_V=$(python3 -c "import re;v=re.search(r'versionName = \"(\d+)\.(\d+)\.(\d+)\"',open('app/build.gradle.kts').read());print(f'{v.group(1)}.{v.group(2)}.{int(v.group(3))+1}')")
+  echo "fake update version $FAKE_V"
+  mkdir -p fake_rel && cp Grably_fake_update.apk fake_rel/Grably_v$FAKE_V.apk
+  FAKE_V=$FAKE_V python3 - <<'PYEOF'
+import hashlib, json, os
+v=os.environ['FAKE_V']
+data=open(f'fake_rel/Grably_v{v}.apk','rb').read()
+rel=[{"tag_name":f"v{v}","name":f"Grably {v}-beta","draft":False,"prerelease":True,
       "body":"إصدار تجريبي لاختبار التحديث داخل التطبيق\n- تحسينات وهمية للاختبار",
-      "assets":[{"name":"Grably_v1.4.1-x86_64.apk","size":len(data),
+      "assets":[{"name":f"Grably_v{v}-x86_64.apk","size":len(data),
                  "digest":"sha256:"+hashlib.sha256(data).hexdigest(),
-                 "browser_download_url":"http://127.0.0.1:8765/Grably_v1.4.1.apk"}]}]
+                 "browser_download_url":f"http://127.0.0.1:8765/Grably_v{v}.apk"}]}]
 open('fake_rel/releases.json','w').write(json.dumps(rel))
 print("fake release bytes", len(data))
 PYEOF
@@ -86,7 +90,7 @@ PYEOF
   adb shell am start -n com.elghazaly.grably/com.elghazaly.grably.MainActivity --es grably_update_api 'http://127.0.0.1:8765/releases.json'
   for i in $(seq 1 12); do sleep 3; dump; grep -q "في تحديث جديد" ui.xml && break; echo "waiting update dialog $i"; done
   shot up-1-update-dialog; dump; alive updater-dialog
-  if grep -q "في تحديث جديد" ui.xml && grep -q "1.4.1" ui.xml; then echo "UPDATER_DIALOG_OK"; else echo "UPDATER_DIALOG_FAIL"; grep -o 'text="[^"]*"' ui.xml | head -30; FAIL=1; fi
+  if grep -q "في تحديث جديد" ui.xml && grep -q "$FAKE_V" ui.xml; then echo "UPDATER_DIALOG_OK"; else echo "UPDATER_DIALOG_FAIL"; grep -o 'text="[^"]*"' ui.xml | head -30; FAIL=1; fi
   tap "حدّث الآن" || FAIL=1
   for i in $(seq 1 12); do sleep 3; dump; grep -q "إذن التثبيت" ui.xml && break; echo "waiting permission dialog $i"; done
   shot up-2-permission-dialog; dump; alive updater-permission

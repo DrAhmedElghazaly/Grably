@@ -42,14 +42,14 @@ jobs:
           ls -R app/build/outputs/apk/release || true
           V=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
           cp app/build/outputs/apk/release/*arm64-v8a*.apk Grably_v$V.apk || true
-          cp app/build/outputs/apk/release/*x86_64*.apk app-x86_64.apk || true
           ls -lh *.apk || true
-      - name: Build fake newer APK for updater E2E (same signer, versionCode+1)
-        env:
-          RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/throwaway.keystore
-          RELEASE_KEYSTORE_PASSWORD: throwaway
-          RELEASE_KEY_ALIAS: throwaway
-          RELEASE_KEY_PASSWORD: throwaway
+      # E2E runs the debug build: the updater test extra exists only there.
+      - name: Build debug APK for E2E
+        run: |
+          ./gradlew :app:assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/*x86_64*.apk app-x86_64-debug.apk
+          ls -lh app-x86_64-debug.apk
+      - name: Build fake newer APK for updater E2E (debug signer, versionCode+1)
         run: |
           python3 - <<'PYEOF'
           import pathlib,re
@@ -58,8 +58,8 @@ jobs:
           s=re.sub(r'versionName = "(\d+)\.(\d+)\.(\d+)"', lambda m: f'versionName = "{m.group(1)}.{m.group(2)}.{int(m.group(3))+1}"', s)
           p.write_text(s)
           PYEOF
-          ./gradlew :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/*x86_64*.apk Grably_fake_update.apk
+          ./gradlew :app:assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/*x86_64*.apk Grably_fake_update.apk
           git checkout -- app/build.gradle.kts || true
           ls -lh Grably_fake_update.apk
       - uses: actions/cache/save@v4
@@ -71,8 +71,8 @@ jobs:
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: Grably-APK, path: "Grably_v*.apk\napp-x86_64.apk", if-no-files-found: warn}
-      # E2E fixture only, signed with the throwaway key above: it cannot
+        with: {name: Grably-APK, path: "Grably_v*.apk\napp-x86_64-debug.apk", if-no-files-found: warn}
+      # E2E fixture only, signed with the CI debug key: it cannot
       # install over a real Grably and is not part of the APK artifact.
       - uses: actions/upload-artifact@v4
         if: always()
@@ -100,7 +100,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-metrics -cores 4 -memory 4096
-          script: APK=app-x86_64.apk bash ci/e2e.sh
+          script: APK=app-x86_64-debug.apk bash ci/e2e.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: Grably-E2E, path: "shots/*.png\nui.xml", if-no-files-found: warn}

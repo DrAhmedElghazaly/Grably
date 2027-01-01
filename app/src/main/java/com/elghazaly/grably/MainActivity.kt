@@ -177,7 +177,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent) {
         // E2E-only loopback override for the updater endpoint (see Updater.testApiUrl).
-        intent.getStringExtra("grably_update_api")?.let { Updater.testApiUrl = it }
+        // Debug builds only: a public release must ignore this extra entirely.
+        if (BuildConfig.DEBUG) {
+            intent.getStringExtra("grably_update_api")?.let { Updater.testApiUrl = it }
+        }
         if (intent.getStringExtra("open") == "downloads") { tab = 1; return }
         intent.getStringExtra(EXTRA_PLAYLIST)?.let { playlistUrl = it; return }
         val text = intent.getStringExtra(EXTRA_BULK) ?: intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString ?: return
