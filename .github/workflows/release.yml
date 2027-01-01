@@ -22,6 +22,9 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('**/*.gradle.kts','gradle/libs.versions.toml') }}
           restore-keys: gradle-
+      # A release never ships on red tests.
+      - name: Offline tests
+        run: ./gradlew desktopTest testAndroidHostTest --stacktrace
       - name: Decode keystore
         run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > grably.keystore
       - name: Build signed release

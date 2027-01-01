@@ -27,8 +27,10 @@ jobs:
           keytool -genkeypair -keystore throwaway.keystore -storepass throwaway -keypass throwaway \
             -alias throwaway -keyalg RSA -keysize 2048 -validity 3650 \
             -dname "CN=Grably CI throwaway"
-      - name: Unit tests (download sheet quality logic)
-        run: ./gradlew :core:download:desktopTest --tests "*SegmentedDownloadTest*" :core:downloadsheet:desktopTest --tests "*DefaultChoiceTest*" --tests "*AudioSortingTest*" --tests "*QualityBadgeTest*" --tests "*BatchPickTest*" :core:common:desktopTest --tests "*UrlsAndFormatTest*" --tests "*UpdateVersionTest*" --stacktrace
+      # All offline tests. Live-network tests are excluded unless
+      # NETWORK_TESTS=1 (see core/extractor/build.gradle.kts).
+      - name: Offline tests
+        run: ./gradlew desktopTest testAndroidHostTest --stacktrace
       - name: Build signed release
         env:
           RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/throwaway.keystore
