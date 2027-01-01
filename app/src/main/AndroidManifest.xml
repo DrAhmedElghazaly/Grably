@@ -6,11 +6,12 @@
     <!-- In-app updater: install the downloaded update APK (user grants once). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Cleartext stays on: users paste http:// media links and some sites
+         still serve or redirect to plain http. Grably's own traffic
+         (GitHub updates) is https-only. -->
     <application
         android:name="com.elghazaly.grably.GrablyApplication"
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
