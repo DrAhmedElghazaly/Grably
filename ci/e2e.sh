@@ -54,6 +54,13 @@ need() { dump; for t in "$@"; do grep -q "$t" ui.xml || { echo "MISSING: $t"; gr
 # file are reported as skipped, never as failures: they must not block the
 # run or drown real failures. Everything offline stays a hard gate.
 soft_skip() { echo "SKIPPED_BOT_BLOCK: $1"; }
+# A share/error sheet can sit over MainActivity and a plain relaunch does
+# not dismiss it, so return via force-stop and wait for the tab bar.
+return_to_app() {
+  adb shell am force-stop com.elghazaly.grably; sleep 2
+  adb shell am start -n com.elghazaly.grably/com.elghazaly.grably.MainActivity >/dev/null
+  for i in $(seq 1 8); do sleep 3; dump; grep -q "الإعدادات" ui.xml && break; echo "waiting tab bar $i"; done
+}
 
 # Default language: first launch must be Arabic RTL
 for i in $(seq 1 12); do dump; grep -q "الصق الرابط هنا" ui.xml && break; grep -q "Wait" ui.xml && tap Wait; echo "waiting home $i"; sleep 5; done
@@ -108,8 +115,8 @@ PYEOF
   # checks: back alone can land on the installer or the update dialog,
   # which used to cascade into every settings check missing its target.
   adb shell input keyevent 4; sleep 2
-  adb shell am start -n com.elghazaly.grably/com.elghazaly.grably.MainActivity >/dev/null; sleep 4
   kill $FAKE_SERVER_PID 2>/dev/null || true
+  return_to_app
   # Relaunch may surface the update dialog again; dismiss it, then go to
   # the Settings tab explicitly instead of assuming where we landed.
   dump; grep -q "لاحقًا" ui.xml && tap "لاحقًا"
@@ -276,7 +283,7 @@ shot mx-5-audio-done
 [ "$ok" = 1 ] && echo "MATRIX_AUDIO_FILE_OK" || soft_skip "audio file download"
 # Downloads tabs + search (relaunch first: a skipped audio sheet can
 # leave us on a share/error screen with no tab bar)
-adb shell am start -n com.elghazaly.grably/com.elghazaly.grably.MainActivity >/dev/null; sleep 4
+return_to_app
 tap_tab "التنزيلات" || FAIL=1; shot mx-6-downloads; dump; need "الكل" "فيديو" "صوت"
 tap "صوت" || FAIL=1; shot mx-7-downloads-audio; tap "الكل" || FAIL=1
 # Error language: bad link in Arabic UI must not show English error
@@ -286,7 +293,7 @@ sleep 15; shot mx-8-error; dump
 grep -q "Something went wrong" ui.xml && { echo "MATRIX_ERROR_LANGUAGE_FAIL"; FAIL=1; } || echo "MATRIX_ERROR_LANGUAGE_OK"
 adb shell input keyevent 4; sleep 2
 # Settings persistence: fallback toggle off, leave, return, still off (switch checked=false in dump)
-adb shell input keyevent 4; sleep 2
+return_to_app
 tap_tab "الإعدادات" || FAIL=1; tap "إعدادات التنزيل" || FAIL=1; shot mx-9-settings-before; dump
 coords=$(python3 - << 'PYEOF'
 import re
