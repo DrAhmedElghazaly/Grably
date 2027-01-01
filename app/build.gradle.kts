@@ -34,8 +34,8 @@ android {
     defaultConfig {
         applicationId = "com.elghazaly.grably"
         // Bump both together for every release.
-        versionCode = 141
-        versionName = "1.4.1"
+        versionCode = 143
+        versionName = "1.4.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // One APK per CPU type keeps each download small.
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
