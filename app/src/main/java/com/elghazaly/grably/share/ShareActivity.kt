@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.elghazaly.grably.core.designsystem.LocalStrings
 import com.elghazaly.grably.core.designsystem.stringsFor
 import org.koin.android.ext.android.inject
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 class ShareActivity : ComponentActivity() {
  private val sheet: DownloadSheetController by inject()
  private val settings: SettingsRepository by inject()
@@ -47,7 +50,15 @@ class ShareActivity : ComponentActivity() {
    startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_BULK, all.joinToString("\n"))
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return false }
   val url = Urls.extractUrl(text)
-  if (url == null) { Toast.makeText(this, com.elghazaly.grably.core.designsystem.ArStrings.noLinkFound, Toast.LENGTH_SHORT).show(); finish(); return false }
+  if (url == null) {
+   // Toast in the language the user picked, not always Arabic.
+   lifecycleScope.launch {
+    val language = settings.settings.first().language
+    Toast.makeText(this@ShareActivity, stringsFor(language).noLinkFound, Toast.LENGTH_SHORT).show()
+    finish()
+   }
+   return false
+  }
   // Playlist share works like paste: selection sheet in MainActivity, not the single-video sheet.
   if (Urls.youtubePlaylistId(url) != null) {
    startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PLAYLIST, Urls.normalize(url))
