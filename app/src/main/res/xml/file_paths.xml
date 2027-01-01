@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only what Grably actually shares: the downloaded update APK (cache/updates)
+     and finished downloads, which live in the shared folders the folder picker
+     offers (Download, Movies, Music, DCIM, Pictures, Documents) or in Grably's
+     own app folder. Nothing else is exposed through the FileProvider. -->
 <paths>
-    <external-path name="external" path="." />
-    <files-path name="internal" path="." />
-    <cache-path name="cache" path="." />
+    <cache-path name="updates" path="updates/" />
+    <files-path name="app-downloads" path="Grably/" />
+    <external-files-path name="external-app-downloads" path="Download/Grably/" />
+    <external-path name="download" path="Download/" />
+    <external-path name="movies" path="Movies/" />
+    <external-path name="music" path="Music/" />
+    <external-path name="dcim" path="DCIM/" />
+    <external-path name="pictures" path="Pictures/" />
+    <external-path name="documents" path="Documents/" />
 </paths>
