@@ -116,11 +116,10 @@ class FacebookReader(private val client: OkHttpClient) : UniversalExtractor {
                 val usable = all.filter { it.video && it.res > 0 && rank(it.codec) < 9 }
                 val byRung = sortedMapOf<Int, Rep>()
                 usable.groupBy { it.res }.forEach { (res, list) ->
-                    // Prefer H.264 (rank 0) whenever available at this resolution so downloaded MP4s play in Windows Media Player without AV1 errors.
-                    val bestCodecRank = list.minOf { rank(it.codec) }
-                    val preferredList = list.filter { rank(it.codec) == bestCodecRank }
-                    // One file per bitrate: the best codec of each.
-                    val tiers = preferredList.groupBy { it.bandwidth / 20_000 }.values
+                    // One file per bitrate: the best codec of each tier (H.264 first,
+                    // so downloads play everywhere). Filtering to one codec up front
+                    // would drop whole bitrate tiers at the same resolution.
+                    val tiers = list.groupBy { it.bandwidth / 20_000 }.values
                         .map { same -> same.sortedWith(compareBy({ rank(it.codec) }, { -it.bandwidth })).first() }
                         .sortedBy { it.bandwidth }
                     val reference = tiers[if (tiers.size >= 3) tiers.size - 2 else tiers.size - 1].bandwidth.coerceAtLeast(1)
