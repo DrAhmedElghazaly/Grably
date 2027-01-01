@@ -12,18 +12,17 @@ import androidx.compose.runtime.setValue
 import com.elghazaly.grably.core.designsystem.strings
 
 @Composable
-fun ConfirmDialog(
-    title: String,
-    message: String,
-    confirm: String = "OK",
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+fun ConfirmDialog(title: String, message: String, confirm: String = "OK", onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message) },
-        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(confirm) } },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm()
+                onDismiss()
+            }) { Text(confirm) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings().cancel) } },
     )
 }
@@ -43,7 +42,10 @@ fun TextInputDialog(
         title = { Text(title) },
         text = { OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = true) },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank(), onClick = { onConfirm(text.trim()); onDismiss() }) { Text(confirm) }
+            TextButton(enabled = text.isNotBlank(), onClick = {
+                onConfirm(text.trim())
+                onDismiss()
+            }) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings().cancel) } },
     )

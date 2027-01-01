@@ -25,14 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
 
 /** Round icon button with press motion; 48dp touch target, 22dp glyph. */
@@ -58,19 +58,18 @@ fun GrablyIconButton(
     ) {
         val mirror = LocalLayoutDirection.current == LayoutDirection.Rtl &&
             (icon == GrablyIcons.ArrowBack || icon == GrablyIcons.ChevronRight)
-        Icon(icon, contentDescription, tint = if (enabled) tint else tint.copy(alpha = 0.38f),
-            modifier = Modifier.size(iconSize).then(if (mirror) Modifier.graphicsLayer(scaleX = -1f) else Modifier))
+        Icon(
+            icon,
+            contentDescription,
+            tint = if (enabled) tint else tint.copy(alpha = 0.38f),
+            modifier = Modifier.size(iconSize).then(if (mirror) Modifier.graphicsLayer(scaleX = -1f) else Modifier),
+        )
     }
 }
 
 /** Screen header used across secondary screens: back, title, actions. */
 @Composable
-fun GrablyTopBar(
-    title: String,
-    onBack: (() -> Unit)?,
-    subtitle: String? = null,
-    actions: @Composable RowScope.() -> Unit = {},
-) {
+fun GrablyTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()
             .heightIn(min = 60.dp).padding(start = if (onBack != null) 6.dp else 20.dp, end = 8.dp),
@@ -94,11 +93,7 @@ fun GrablyTopBar(
  * picks the next solid container colour up.
  */
 @Composable
-fun Modifier.flatSurface(
-    radius: Dp = 22.dp,
-    tint: Color = Color.Unspecified,
-    elevated: Boolean = false,
-): Modifier {
+fun Modifier.flatSurface(radius: Dp = 22.dp, tint: Color = Color.Unspecified, elevated: Boolean = false): Modifier {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(radius)
     val fill = when {
@@ -188,8 +183,7 @@ fun IconTile(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = Mat
 
 /** Kept for older call sites; prefer [IconTile]. */
 @Composable
-fun IconCircle(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary) =
-    IconTile(icon, modifier, tint)
+fun IconCircle(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary) = IconTile(icon, modifier, tint)
 
 /** Grouped flat solid container for lists of rows (settings-style cards). */
 @Composable
@@ -208,8 +202,11 @@ fun GrablyChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
         modifier
             .height(36.dp)
             .then(
-                if (selected) Modifier.clip(shape).background(cs.primary)
-                else Modifier.flatSurface(radius = 50.dp, elevated = true)
+                if (selected) {
+                    Modifier.clip(shape).background(cs.primary)
+                } else {
+                    Modifier.flatSurface(radius = 50.dp, elevated = true)
+                },
             )
             .pressable(scaleDown = 0.94f, onClick = onClick)
             .padding(horizontal = 14.dp),

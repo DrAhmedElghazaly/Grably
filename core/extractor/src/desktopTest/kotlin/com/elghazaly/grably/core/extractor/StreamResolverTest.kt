@@ -9,7 +9,11 @@ import java.io.DataOutputStream
 class StreamResolverTest {
     private fun box(type: String, body: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
-        DataOutputStream(out).apply { writeInt(8 + body.size); writeBytes(type); write(body) }
+        DataOutputStream(out).apply {
+            writeInt(8 + body.size)
+            writeBytes(type)
+            write(body)
+        }
         return out.toByteArray()
     }
 
@@ -18,8 +22,17 @@ class StreamResolverTest {
         val out = ByteArrayOutputStream()
         DataOutputStream(out).apply {
             writeInt(version shl 24)
-            if (version == 1) { writeLong(0); writeLong(0); writeInt(timescale); writeLong(duration) }
-            else { writeInt(0); writeInt(0); writeInt(timescale); writeInt(duration.toInt()) }
+            if (version == 1) {
+                writeLong(0)
+                writeLong(0)
+                writeInt(timescale)
+                writeLong(duration)
+            } else {
+                writeInt(0)
+                writeInt(0)
+                writeInt(timescale)
+                writeInt(duration.toInt())
+            }
             write(ByteArray(80))
         }
         return box("mvhd", out.toByteArray())

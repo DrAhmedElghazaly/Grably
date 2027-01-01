@@ -42,7 +42,9 @@ internal class AudioFinisher(private val context: Context, private val http: OkH
         val dir = File(context.filesDir, "covers").apply { mkdirs() }
         val out = File(dir, "$id.jpg")
         val local = File(source)
-        val bytes = if (local.isAbsolute && local.exists()) local.readBytes() else {
+        val bytes = if (local.isAbsolute && local.exists()) {
+            local.readBytes()
+        } else {
             val req = Request.Builder().url(source)
                 .apply { headers.filterKeys { it == "User-Agent" || it == "Referer" }.forEach { (k, v) -> header(k, v) } }.build()
             http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null }

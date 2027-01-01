@@ -28,7 +28,8 @@ class BilibiliReader(private val client: OkHttpClient) : UniversalExtractor {
         val target = if (hostOf(url) == "b23.tv") runCatching { resolveRedirect(url) }.getOrNull() ?: return@withContext null else url
         val id = videoId(target) ?: return@withContext null
         val cookie = headers["Cookie"]?.takeIf { "buvid3" in it } ?: visitorCookie() ?: return@withContext null
-        val apiHeaders = mapOf("User-Agent" to (headers["User-Agent"] ?: FacebookReader.DESKTOP_UA), "Referer" to "https://www.bilibili.com/", "Cookie" to cookie)
+        val apiHeaders =
+            mapOf("User-Agent" to (headers["User-Agent"] ?: FacebookReader.DESKTOP_UA), "Referer" to "https://www.bilibili.com/", "Cookie" to cookie)
         val idParam = if (id.startsWith("BV")) "bvid=$id" else "aid=${id.removePrefix("av")}"
         val view = get("https://api.bilibili.com/x/web-interface/view?$idParam", apiHeaders)?.optJSONObject("data") ?: return@withContext null
         val part = partOf(target)
@@ -45,8 +46,13 @@ class BilibiliReader(private val client: OkHttpClient) : UniversalExtractor {
         val options = options(play, duration.toDouble(), DeviceCodecs.canDecodeAv1)
         if (options.isEmpty()) return@withContext null
         // The CDN checks the Referer; the cookie isn't needed for the files.
-        ExtractedPage(title, view.optString("pic").replace("http://", "https://").ifBlank { null }, duration.toDouble(), options,
-            mapOf("User-Agent" to apiHeaders.getValue("User-Agent"), "Referer" to "https://www.bilibili.com/"))
+        ExtractedPage(
+            title,
+            view.optString("pic").replace("http://", "https://").ifBlank { null },
+            duration.toDouble(),
+            options,
+            mapOf("User-Agent" to apiHeaders.getValue("User-Agent"), "Referer" to "https://www.bilibili.com/"),
+        )
     }
 
     private fun get(url: String, headers: Map<String, String>): JSONObject? {
@@ -104,10 +110,12 @@ class BilibiliReader(private val client: OkHttpClient) : UniversalExtractor {
                 .mapNotNull { (_, same) -> same.minWithOrNull(compareBy({ rank(it.optString("codecs")) }, { -it.optLong("bandwidth") })) }
                 .sortedBy { minOf(it.optInt("width"), it.optInt("height")) }
             val out = mutableListOf<DownloadOption>()
-            if (audio != null) out += DownloadOption(
-                id = "bili-a", kind = FormatKind.AUDIO, title = "M4A (${audio.optLong("bandwidth") / 1000}K)", info = "Audio",
-                ext = "m4a", mimeType = "audio/mp4", url = url(audio), sizeBytes = size(audio), bitrate = (audio.optLong("bandwidth") / 1000).toInt(),
-            )
+            if (audio != null) {
+                out += DownloadOption(
+                    id = "bili-a", kind = FormatKind.AUDIO, title = "M4A (${audio.optLong("bandwidth") / 1000}K)", info = "Audio",
+                    ext = "m4a", mimeType = "audio/mp4", url = url(audio), sizeBytes = size(audio), bitrate = (audio.optLong("bandwidth") / 1000).toInt(),
+                )
+            }
             if (audio == null) return out
             videos.forEach { v ->
                 // Vertical videos are named by their short side, like the apps do.
@@ -115,8 +123,11 @@ class BilibiliReader(private val client: OkHttpClient) : UniversalExtractor {
                 out += DownloadOption(
                     id = "bili-v$res", kind = FormatKind.VIDEO,
                     title = when {
-                        res <= 360 -> "Fast (${res}p)"; res <= 576 -> "Standard (${res}p)"; res <= 720 -> "High quality (${res}p)"
-                        res <= 1100 -> "Full HD (${res}p)"; else -> "${if (res >= 2000) "4K" else "2K"} (${res}p)"
+                        res <= 360 -> "Fast (${res}p)"
+                        res <= 576 -> "Standard (${res}p)"
+                        res <= 720 -> "High quality (${res}p)"
+                        res <= 1100 -> "Full HD (${res}p)"
+                        else -> "${if (res >= 2000) "4K" else "2K"} (${res}p)"
                     },
                     info = "MP4", ext = "mp4", mimeType = "video/mp4", url = url(v), audioUrl = url(audio),
                     sizeBytes = size(v), audioSizeBytes = size(audio), height = res, label = if (res >= 1080) "HD" else null,

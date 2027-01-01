@@ -26,7 +26,10 @@ data class PageMedia(
  * Only declared sources are used, so autoplaying thumbnail previews on listing pages are never picked up.
  */
 object PageMediaParser {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
     fun parse(html: String, pageUrl: String): PageMedia? {
         val out = linkedMapOf<String, StreamCandidate>()
@@ -63,7 +66,9 @@ object PageMediaParser {
         Regex("""setVideoHLS\(\s*['"]([^'"]+)['"]""").findAll(html).forEach { add(it.groupValues[1], hls = true) }
         // 3. Player/source lists: [{file|src|link|url: "…mp4", label|quality|height: …}] (JW Player, video.js, CMS JSON)
         val listed = mutableListOf<Pair<String, String?>>()
-        Regex("""\{[^{}]{0,600}?["']?(?:file|src|link|url|videoUrl|contentUrl)["']?\s*:\s*["']([^"']+?\.(?:mp4|m3u8|webm|mov)(?:\?[^"']*)?)["'][^{}]{0,600}?\}""").findAll(html).forEach { m ->
+        Regex(
+            """\{[^{}]{0,600}?["']?(?:file|src|link|url|videoUrl|contentUrl)["']?\s*:\s*["']([^"']+?\.(?:mp4|m3u8|webm|mov)(?:\?[^"']*)?)["'][^{}]{0,600}?\}""",
+        ).findAll(html).forEach { m ->
             val obj = m.value
             val height = Regex("""["']?height["']?\s*:\s*["']?(\d{3,4})""").find(obj)?.groupValues?.get(1)
             val label = height ?: Regex("""["']?(?:label|res|size|quality)["']?\s*:\s*["']?(\d{3,4}p?|HD|SD|4K|hd|sd|uhd)""").find(obj)?.groupValues?.get(1)
@@ -71,12 +76,28 @@ object PageMediaParser {
             if (label != null || obj.contains("m3u8")) listed += WebMediaFinder.unescape(m.groupValues[1]) to label
         }
         pickThisPagesGroup(listed, pageUrl).forEach { (u, l) ->
-            add(u, l?.let { if (it.equals("uhd", true)) "4K" else it.uppercase().removeSuffix("P").let { x -> if (x.all(Char::isDigit)) "${x}p" else x } })
+            add(
+                u,
+                l?.let {
+                    if (it.equals(
+                            "uhd",
+                            true,
+                        )
+                    ) {
+                        "4K"
+                    } else {
+                        it.uppercase().removeSuffix("P").let { x -> if (x.all(Char::isDigit)) "${x}p" else x }
+                    }
+                },
+            )
         }
         // 4. HTML5 <source> with an explicit quality attribute
         Regex("""<source[^>]+>""", RegexOption.IGNORE_CASE).findAll(html).forEach { m ->
             val tag = m.value
-            val label = Regex("""(?:size|res|label|data-quality|data-res|title)=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
+            val label = Regex(
+                """(?:size|res|label|data-quality|data-res|title)=["']([^"']+)["']""",
+                RegexOption.IGNORE_CASE,
+            ).find(tag)?.groupValues?.get(1)
             val src = Regex("""src=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
             if (label != null && heightOf(label) > 0) add(src, label)
         }
@@ -84,7 +105,10 @@ object PageMediaParser {
         var ldTitle: String? = null
         var ldThumb: String? = null
         var ldDuration: Double? = null
-        Regex("""<script[^>]+application/ld\+json[^>]*>(.*?)</script>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)).findAll(html).forEach { m ->
+        Regex(
+            """<script[^>]+application/ld\+json[^>]*>(.*?)</script>""",
+            setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+        ).findAll(html).forEach { m ->
             val root = runCatching { json.parseToJsonElement(m.groupValues[1].trim()) }.getOrNull() ?: return@forEach
             videoObjects(root).forEach { v ->
                 ldTitle = ldTitle ?: v.str("name")
@@ -125,9 +149,13 @@ object PageMediaParser {
 
     /** A TikTok video page's own item: its caption ("by @user" when it has none), cover, length and stream. */
     internal data class TikTokItem(
-        val title: String, val cover: String?, val durationSec: Double?, val play: String?,
+        val title: String,
+        val cover: String?,
+        val durationSec: Double?,
+        val play: String?,
         /** Photo mode: the pictures, and the music played over them. */
-        val images: List<String> = emptyList(), val music: String? = null,
+        val images: List<String> = emptyList(),
+        val music: String? = null,
     )
 
     /** The desktop page's "webapp.video-detail" or the mobile page's "videoDetail" (its api-data script). */
@@ -202,11 +230,19 @@ object PageMediaParser {
         while (i < s.length && i - start < 500_000) {
             val c = s[i]
             if (inStr) {
-                if (esc) esc = false else if (c == '\\') esc = true else if (c == '"') inStr = false
-            } else when (c) {
-                '"' -> inStr = true
-                open -> depth++
-                close -> if (--depth == 0) return s.substring(start, i + 1)
+                if (esc) {
+                    esc = false
+                } else if (c == '\\') {
+                    esc = true
+                } else if (c == '"') {
+                    inStr = false
+                }
+            } else {
+                when (c) {
+                    '"' -> inStr = true
+                    open -> depth++
+                    close -> if (--depth == 0) return s.substring(start, i + 1)
+                }
             }
             i++
         }
@@ -235,14 +271,14 @@ object PageMediaParser {
 
     private fun meta(html: String, prop: String): String? {
         val p = Regex.escape(prop)
-        return (Regex("""<meta[^>]+(?:property|name)=["']$p["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
-            ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']$p["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1))
+        return (
+            Regex("""<meta[^>]+(?:property|name)=["']$p["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+                ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']$p["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+            )
             ?.let(WebMediaFinder::decodeEntities)
     }
 
-    private fun jsonString(html: String, key: String): String? =
-        Regex(""""${Regex.escape(key)}"\s*:\s*"([^"]+)"""").find(html)?.groupValues?.get(1)
+    private fun jsonString(html: String, key: String): String? = Regex(""""${Regex.escape(key)}"\s*:\s*"([^"]+)"""").find(html)?.groupValues?.get(1)
 
-    private fun absolutize(u: String, base: String) =
-        if (u.startsWith("//")) "https:$u" else runCatching { java.net.URI(base).resolve(u).toString() }.getOrDefault(u)
+    private fun absolutize(u: String, base: String) = if (u.startsWith("//")) "https:$u" else runCatching { java.net.URI(base).resolve(u).toString() }.getOrDefault(u)
 }

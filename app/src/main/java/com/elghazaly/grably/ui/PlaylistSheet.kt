@@ -45,27 +45,29 @@ import com.elghazaly.grably.core.common.Format
 import com.elghazaly.grably.core.data.MediaRepository
 import com.elghazaly.grably.core.data.SettingsRepository
 import com.elghazaly.grably.core.designsystem.PillButton
-import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
 import com.elghazaly.grably.core.designsystem.ltr
 import com.elghazaly.grably.core.designsystem.pressable
 import com.elghazaly.grably.core.designsystem.strings
 import com.elghazaly.grably.core.downloadsheet.BatchDownloader
 import com.elghazaly.grably.core.downloadsheet.BatchQuality
+import com.elghazaly.grably.core.downloadsheet.BulkDownloader
 import com.elghazaly.grably.core.downloadsheet.DownloadSheetController
 import com.elghazaly.grably.core.downloadsheet.LinkResolver
-import com.elghazaly.grably.core.downloadsheet.SheetTarget
-import com.elghazaly.grably.core.downloadsheet.BulkDownloader
 import com.elghazaly.grably.core.downloadsheet.SessionQuality
+import com.elghazaly.grably.core.downloadsheet.SheetTarget
 import com.elghazaly.grably.core.model.AppSettings
 import com.elghazaly.grably.core.model.MediaItem
 import com.elghazaly.grably.core.ui.Thumbnail
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /** Quality choices in the playlist sheet: the six standard heights, Best, and audio-only. */
 private val playlistQualities = listOf(
-    BatchQuality.P1080, BatchQuality.P720, BatchQuality.P480,
-    BatchQuality.P360, BatchQuality.P240, BatchQuality.P144,
+    BatchQuality.P1080,
+    BatchQuality.P720,
+    BatchQuality.P480,
+    BatchQuality.P360,
+    BatchQuality.P240,
+    BatchQuality.P144,
 )
 
 private fun qualityLabel(q: BatchQuality, best: String, audio: String, fast: String): String = when (q) {
@@ -112,12 +114,23 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
         val first = videos?.firstOrNull() ?: return@LaunchedEffect
         val r = runCatching { links.resolve(first.url) }.getOrNull() ?: return@LaunchedEffect
         val opt = BatchDownloader.pick(r.options, quality, appSettings.fallbackToLower)
-        bytesPerSec = if (opt != null && opt.totalSize > 0 && r.durationSec > 0) opt.totalSize.toDouble() / r.durationSec
-            else (when (quality) { // typical total bitrate fallback so the chip always shows a total
-                BatchQuality.AUDIO -> 128; BatchQuality.P144 -> 200; BatchQuality.P240 -> 400
-                BatchQuality.P360 -> 700; BatchQuality.P480 -> 1200; BatchQuality.P720 -> 2500
-                BatchQuality.P1080 -> 4500; BatchQuality.P1440 -> 9000; else -> 16000
-            } * 1000.0 / 8)
+        bytesPerSec = if (opt != null && opt.totalSize > 0 && r.durationSec > 0) {
+            opt.totalSize.toDouble() / r.durationSec
+        } else {
+            (
+                when (quality) { // typical total bitrate fallback so the chip always shows a total
+                    BatchQuality.AUDIO -> 128
+                    BatchQuality.P144 -> 200
+                    BatchQuality.P240 -> 400
+                    BatchQuality.P360 -> 700
+                    BatchQuality.P480 -> 1200
+                    BatchQuality.P720 -> 2500
+                    BatchQuality.P1080 -> 4500
+                    BatchQuality.P1440 -> 9000
+                    else -> 16000
+                } * 1000.0 / 8
+                )
+        }
     }
 
     LaunchedEffect(url) {
@@ -143,8 +156,10 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp,
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
             val list = videos
@@ -168,8 +183,11 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
                 else -> {
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         Text(
-                            title.ifBlank { str.playlist }, style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            title.ifBlank { str.playlist },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -198,21 +216,27 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
                                     Row {
                                         // Number as its own text: bidi would move "1-" to the end in RTL.
                                         Text(
-                                            ltr("${i + 1}-"), style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                                            ltr("${i + 1}-"),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            v.title, style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                            v.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
-                                    if (v.durationSec > 0) Text(
-                                        ltr(Format.duration(v.durationSec)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    if (v.durationSec > 0) {
+                                        Text(
+                                            ltr(Format.duration(v.durationSec)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                                 Checkbox(
                                     checked = i in picked,
@@ -241,18 +265,24 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
                                     bulk.start(
                                         name = title.ifBlank { str.playlist },
                                         urls = chosen.map { list[it].url },
-                                        quality = quality, positions = chosen, numbered = true,
+                                        quality = quality,
+                                        positions = chosen,
+                                        numbered = true,
                                         subtitleLanguages = if (appSettings.autoSubtitles) listOf("@auto") else emptyList(),
                                     )
                                     Toast.makeText(context, str.addedToDownloads, Toast.LENGTH_SHORT).show()
-                                    onDismiss(); onStarted()
+                                    onDismiss()
+                                    onStarted()
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                         ) {
                             Text(
-                                ltr(qualityLabel(quality, str.bestAvailable, str.audio, str.fast) +
-                                    if (totalSize > 0) " · ~${Format.bytes(totalSize)}" else ""),
-                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                                ltr(
+                                    qualityLabel(quality, str.bestAvailable, str.audio, str.fast) +
+                                        if (totalSize > 0) " · ~${Format.bytes(totalSize)}" else "",
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.Black,
                             )
                         }
@@ -260,17 +290,19 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
                             str.moreOptions,
                             {
                                 val chosen = picked.sorted()
-                                if (chosen.isNotEmpty()) sheet.openPlaylist(
-                                    SheetTarget.Playlist(
-                                        title = title.ifBlank { str.playlist },
-                                        thumbnail = list[chosen.first()].thumbnail,
-                                        urls = chosen.map { list[it].url },
-                                        positions = chosen,
-                                        totalDurationSec = totalSec,
-                                        onBack = {},
-                                        onDownloadStarted = { onDismiss() },
-                                    ),
-                                )
+                                if (chosen.isNotEmpty()) {
+                                    sheet.openPlaylist(
+                                        SheetTarget.Playlist(
+                                            title = title.ifBlank { str.playlist },
+                                            thumbnail = list[chosen.first()].thumbnail,
+                                            urls = chosen.map { list[it].url },
+                                            positions = chosen,
+                                            totalDurationSec = totalSec,
+                                            onBack = {},
+                                            onDownloadStarted = { onDismiss() },
+                                        ),
+                                    )
+                                }
                             },
                             Modifier.weight(1f),
                             enabled = picked.isNotEmpty(),

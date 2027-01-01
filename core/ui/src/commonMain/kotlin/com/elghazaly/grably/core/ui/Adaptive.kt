@@ -39,7 +39,10 @@ import com.elghazaly.grably.core.designsystem.pressable
  * landscape, foldables and small tablets [MEDIUM], tablets in landscape and desktop windows [EXPANDED].
  */
 enum class WidthClass {
-    COMPACT, MEDIUM, EXPANDED;
+    COMPACT,
+    MEDIUM,
+    EXPANDED,
+    ;
 
     companion object {
         fun of(width: Dp) = when {
@@ -126,8 +129,11 @@ fun GrablyNavRail(
                 ) {
                     BadgedIcon(if (on) item.selectedIcon else item.icon, tint, badges[i] ?: 0)
                     Text(
-                        item.label, style = MaterialTheme.typography.labelLarge, color = if (on) Color.Black else cs.onSurfaceVariant,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, modifier = Modifier.padding(start = 14.dp),
+                        item.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (on) Color.Black else cs.onSurfaceVariant,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 14.dp),
                     )
                 }
             } else {
@@ -142,8 +148,12 @@ fun GrablyNavRail(
                         BadgedIcon(if (on) item.selectedIcon else item.icon, tint, badges[i] ?: 0)
                     }
                     Text(
-                        item.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
-                        color = if (on) cs.onSurface else cs.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                        item.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        color = if (on) cs.onSurface else cs.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
@@ -157,10 +167,12 @@ fun GrablyNavRail(
 private fun BadgedIcon(icon: ImageVector, tint: Color, badge: Int) {
     Box {
         Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
-        if (badge > 0) Box(
-            Modifier.align(Alignment.TopEnd).padding(start = 14.dp).size(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error),
-            contentAlignment = Alignment.Center,
-        ) { Text(if (badge > 9) "9+" else "$badge", color = Color.White, style = MaterialTheme.typography.labelSmall) }
+        if (badge > 0) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(start = 14.dp).size(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (badge > 9) "9+" else "$badge", color = Color.White, style = MaterialTheme.typography.labelSmall) }
+        }
     }
 }
 
@@ -171,5 +183,4 @@ fun Dp.centeringPadding(max: Dp): Dp = ((this - max) / 2).coerceAtLeast(0.dp)
  * Keeps a screen's content to [max] wide, centred, on tablets and desktop windows (settings, lists of rows, forms);
  * on phones it simply fills the width. Put it after the size modifiers of the screen's root column or list.
  */
-fun Modifier.readableWidth(max: Dp = 760.dp): Modifier =
-    this.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = max).fillMaxWidth()
+fun Modifier.readableWidth(max: Dp = 760.dp): Modifier = this.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = max).fillMaxWidth()

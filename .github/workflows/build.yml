@@ -27,6 +27,8 @@ jobs:
           keytool -genkeypair -keystore throwaway.keystore -storepass throwaway -keypass throwaway \
             -alias throwaway -keyalg RSA -keysize 2048 -validity 3650 \
             -dname "CN=Grably CI throwaway"
+      - name: ktlint
+        run: ./gradlew ktlintCheck --stacktrace
       # All offline tests. Live-network tests are excluded unless
       # NETWORK_TESTS=1 (see core/extractor/build.gradle.kts).
       - name: Offline tests

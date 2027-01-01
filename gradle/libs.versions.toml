@@ -40,6 +40,7 @@ jbNavigation = "2.10.0"
 jbLifecycle = "2.11.0"
 sqlite = "2.6.2"
 vlcj = "4.12.1"
+ktlint = "14.2.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -138,3 +139,4 @@ grably-android-room = { id = "grably.android.room" }
 grably-kmp-library = { id = "grably.kmp.library" }
 grably-kmp-compose = { id = "grably.kmp.compose" }
 grably-kmp-feature = { id = "grably.kmp.feature" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }

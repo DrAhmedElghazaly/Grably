@@ -34,6 +34,10 @@ class TikTokGoneTest {
         // Throttled or checked: not removed.
         org.junit.Assert.assertFalse(PageMediaParser.tikTokGone("""{"videoDetail":{"statusCode":10000,"statusMessage":""}}"""))
         // The mobile page.
-        org.junit.Assert.assertTrue(PageMediaParser.tikTokGone("""<script id="api-data" type="application/json">{"videoDetail":{"statusCode":10204,"statusMessage":""}}</script>"""))
+        org.junit.Assert.assertTrue(
+            PageMediaParser.tikTokGone(
+                """<script id="api-data" type="application/json">{"videoDetail":{"statusCode":10204,"statusMessage":""}}</script>""",
+            ),
+        )
     }
 }

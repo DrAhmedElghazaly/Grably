@@ -41,7 +41,10 @@ fun Modifier.pressable(
     val scale by animateFloatAsState(if (pressed && enabled) scaleDown else 1f, GrablyMotion.press, label = "press")
     val hf = LocalHapticFeedback.current
     this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
         .clickable(
             interactionSource = interaction,
             indication = ripple(bounded = bounded),
@@ -55,5 +58,4 @@ fun Modifier.pressable(
 
 /** Flat solid loading placeholder ("skeleton") instead of spinners for content that has a known shape. */
 @Composable
-fun Modifier.flatPlaceholder(): Modifier =
-    this.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+fun Modifier.flatPlaceholder(): Modifier = this.background(MaterialTheme.colorScheme.surfaceContainerHigh)

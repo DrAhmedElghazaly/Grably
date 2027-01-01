@@ -21,9 +21,13 @@ class DailymotionReaderTest {
 
     @Test
     fun readsTitleThumbnailAndStream() {
-        val m = DailymotionReader.parse(JSONObject("""{"title":"Lens","duration":40,
+        val m = DailymotionReader.parse(
+            JSONObject(
+                """{"title":"Lens","duration":40,
             "thumbnails":{"60":"https://s1.dmcdn.net/x60","1080":"https://s1.dmcdn.net/x1080","720":"https://s1.dmcdn.net/x720"},
-            "qualities":{"auto":[{"type":"application/x-mpegURL","url":"https://cdndirector.dailymotion.com/m.m3u8?sec=1"}]}}"""))!!
+            "qualities":{"auto":[{"type":"application/x-mpegURL","url":"https://cdndirector.dailymotion.com/m.m3u8?sec=1"}]}}""",
+            ),
+        )!!
         assertEquals("Lens", m.title)
         assertEquals("https://s1.dmcdn.net/x1080", m.thumbnail)
         assertEquals(40.0, m.durationSec!!, 0.0)
@@ -33,6 +37,8 @@ class DailymotionReaderTest {
     @Test
     fun skipsErrorsAndProtectedVideos() {
         assertNull(DailymotionReader.parse(JSONObject("""{"error":{"code":404}}""")))
-        assertNull(DailymotionReader.parse(JSONObject("""{"protected_delivery":true,"qualities":{"auto":[{"type":"application/x-mpegURL","url":"u"}]}}""")))
+        assertNull(
+            DailymotionReader.parse(JSONObject("""{"protected_delivery":true,"qualities":{"auto":[{"type":"application/x-mpegURL","url":"u"}]}}""")),
+        )
     }
 }

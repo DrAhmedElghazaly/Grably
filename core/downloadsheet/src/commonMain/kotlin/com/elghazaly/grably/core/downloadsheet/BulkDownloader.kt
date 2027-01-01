@@ -38,6 +38,7 @@ class BulkDownloader(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queue = Channel<Long>(Channel.UNLIMITED)
+
     /** Links already given their one automatic second try. */
     private val retried = java.util.Collections.synchronizedSet(HashSet<Long>())
 
@@ -50,8 +51,21 @@ class BulkDownloader(
     fun job(id: Long): Flow<BulkJob?> = combine(dao.observeJob(id), dao.observeItems(id)) { j, items -> j?.asModel(items) }
 
     private fun BulkJobEntity.asModel(items: List<BulkItemEntity>) = BulkJob(
-        id, name, folder, createdAt, runCatching { BatchQuality.valueOf(quality) }.getOrDefault(BatchQuality.P720),
-        items.map { BulkItem(it.id, it.link, it.title, runCatching { BulkStatus.valueOf(it.status) }.getOrDefault(BulkStatus.FAILED), it.message, it.downloadId) },
+        id,
+        name,
+        folder,
+        createdAt,
+        runCatching { BatchQuality.valueOf(quality) }.getOrDefault(BatchQuality.P720),
+        items.map {
+            BulkItem(
+                it.id,
+                it.link,
+                it.title,
+                runCatching { BulkStatus.valueOf(it.status) }.getOrDefault(BulkStatus.FAILED),
+                it.message,
+                it.downloadId,
+            )
+        },
     )
 
     init {
@@ -63,13 +77,18 @@ class BulkDownloader(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
-                        dao.item(id)?.let { dao.updateItem(it.copy(status = BulkStatus.FAILED.name, message = e.message ?: "Couldn't add this link")) }
+                        dao.item(
+                            id,
+                        )?.let { dao.updateItem(it.copy(status = BulkStatus.FAILED.name, message = e.message ?: "Couldn't add this link")) }
                     }
                 }
             }
         }
         scope.launch {
-            dao.unfinished().forEach { dao.updateItem(it.copy(status = BulkStatus.PENDING.name)); queue.send(it.id) }
+            dao.unfinished().forEach {
+                dao.updateItem(it.copy(status = BulkStatus.PENDING.name))
+                queue.send(it.id)
+            }
         }
     }
 
@@ -83,22 +102,51 @@ class BulkDownloader(
     // tapping, which cancels a composition scope and used to kill the insert before it queued
     // (toast showed, Downloads stayed empty). Never launch this from a UI scope.
     fun start(
-        name: String, urls: List<String>, quality: BatchQuality,
-        positions: List<Int>? = null, numbered: Boolean = false,
-        subtitleLanguages: List<String> = emptyList(), audioTrackLabel: String? = null,
+        name: String,
+        urls: List<String>,
+        quality: BatchQuality,
+        positions: List<Int>? = null,
+        numbered: Boolean = false,
+        subtitleLanguages: List<String> = emptyList(),
+        audioTrackLabel: String? = null,
     ) {
         scope.launch { startNow(name, urls, quality, positions, numbered, subtitleLanguages, audioTrackLabel) }
     }
 
     private suspend fun startNow(
-        name: String, urls: List<String>, quality: BatchQuality,
-        positions: List<Int>?, numbered: Boolean,
-        subtitleLanguages: List<String>, audioTrackLabel: String?,
+        name: String,
+        urls: List<String>,
+        quality: BatchQuality,
+        positions: List<Int>?,
+        numbered: Boolean,
+        subtitleLanguages: List<String>,
+        audioTrackLabel: String?,
     ): Long {
         val title = name.trim().ifBlank { "Bulk " + java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US).format(java.util.Date()) }
-        val jobId = dao.insertJob(BulkJobEntity(name = title, folder = Urls.safeFileName(title, 80), createdAt = System.currentTimeMillis(), quality = quality.name, numbered = numbered,
-            subtitleLanguages = subtitleLanguages.takeIf { it.isNotEmpty() }?.joinToString(","), audioTrackLabel = audioTrackLabel))
-        dao.insertItems(urls.mapIndexed { i, u -> BulkItemEntity(jobId = jobId, position = positions?.getOrNull(i) ?: i, link = u, title = null, status = BulkStatus.PENDING.name, message = null, downloadId = 0) })
+        val jobId = dao.insertJob(
+            BulkJobEntity(
+                name = title,
+                folder = Urls.safeFileName(title, 80),
+                createdAt = System.currentTimeMillis(),
+                quality = quality.name,
+                numbered = numbered,
+                subtitleLanguages = subtitleLanguages.takeIf { it.isNotEmpty() }?.joinToString(","),
+                audioTrackLabel = audioTrackLabel,
+            ),
+        )
+        dao.insertItems(
+            urls.mapIndexed { i, u ->
+                BulkItemEntity(
+                    jobId = jobId,
+                    position = positions?.getOrNull(i) ?: i,
+                    link = u,
+                    title = null,
+                    status = BulkStatus.PENDING.name,
+                    message = null,
+                    downloadId = 0,
+                )
+            },
+        )
         com.elghazaly.grably.core.common.GrablyLog.i("Bulk", "start job=$jobId items=${urls.size} quality=$quality")
         dao.items(jobId).forEach { queue.send(it.id) }
         return jobId
@@ -114,7 +162,10 @@ class BulkDownloader(
     }
 
     /** Forgets the bulk (its downloaded files stay). */
-    fun delete(jobId: Long) = scope.launch { dao.deleteItems(jobId); dao.deleteJob(jobId) }
+    fun delete(jobId: Long) = scope.launch {
+        dao.deleteItems(jobId)
+        dao.deleteJob(jobId)
+    }
 
     private suspend fun process(id: Long) {
         val item = dao.item(id)?.takeIf { it.status == BulkStatus.PENDING.name } ?: return
@@ -128,7 +179,10 @@ class BulkDownloader(
             // Sites refuse bursts now and then (and connections drop): one more try a little later, at the back of the queue.
             if (status == BulkStatus.FAILED && retried.add(id)) {
                 dao.updateItem(item.copy(status = BulkStatus.PENDING.name, title = title))
-                scope.launch { kotlinx.coroutines.delay(RETRY_DELAY_MS); queue.send(id) }
+                scope.launch {
+                    kotlinx.coroutines.delay(RETRY_DELAY_MS)
+                    queue.send(id)
+                }
                 return
             }
             dao.updateItem(item.copy(status = status.name, message = message, title = title))
@@ -137,17 +191,28 @@ class BulkDownloader(
         val quality = runCatching { BatchQuality.valueOf(job.quality) }.getOrDefault(BatchQuality.P720)
         // A post with several photos/videos: all of them. Otherwise the format nearest the bulk's quality.
         val fallbackToLower = runCatching { settings.current().fallbackToLower }.getOrDefault(true)
-        val chosen = if (found.items) found.options
-        else listOf(BatchDownloader.pick(found.options, quality, fallbackToLower) ?: found.options.firstOrNull { it.kind == FormatKind.VIDEO } ?: found.options.first())
+        val chosen = if (found.items) {
+            found.options
+        } else {
+            listOf(
+                BatchDownloader.pick(found.options, quality, fallbackToLower) ?: found.options.firstOrNull {
+                    it.kind == FormatKind.VIDEO
+                } ?: found.options.first(),
+            )
+        }
         var added = 0L
         var existing = 0L
         // Subtitles: explicit languages from the sheet, or "@auto" = Arabic original → Arabic auto → English original → English auto.
         val jobSubs = job.subtitleLanguages?.split(",")?.filter { it.isNotBlank() }.orEmpty()
         val subs = if ("@auto" in jobSubs) {
             fun lang(tr: com.elghazaly.grably.core.model.SubtitleTrack) = tr.language.substringBefore('-').lowercase()
-            listOfNotNull(listOf("ar" to false, "ar" to true, "en" to false, "en" to true)
-                .firstNotNullOfOrNull { (l, auto) -> found.subtitles.firstOrNull { lang(it) == l && it.autoGenerated == auto } }?.language)
-        } else jobSubs
+            listOfNotNull(
+                listOf("ar" to false, "ar" to true, "en" to false, "en" to true)
+                    .firstNotNullOfOrNull { (l, auto) -> found.subtitles.firstOrNull { lang(it) == l && it.autoGenerated == auto } }?.language,
+            )
+        } else {
+            jobSubs
+        }
         val track = job.audioTrackLabel?.let { label -> found.audioTracks.firstOrNull { it.label == label } }
         chosen.forEachIndexed { i, raw ->
             val o = when {
@@ -164,8 +229,11 @@ class BulkDownloader(
             if (same != null) existing = same.id else added = downloads.enqueue(request)
         }
         dao.updateItem(
-            if (added != 0L) item.copy(status = BulkStatus.QUEUED.name, title = title, message = null, downloadId = added)
-            else item.copy(status = BulkStatus.SKIPPED.name, title = title, message = "Already downloaded", downloadId = existing),
+            if (added != 0L) {
+                item.copy(status = BulkStatus.QUEUED.name, title = title, message = null, downloadId = added)
+            } else {
+                item.copy(status = BulkStatus.SKIPPED.name, title = title, message = "Already downloaded", downloadId = existing)
+            },
         ).also { com.elghazaly.grably.core.common.GrablyLog.i("Bulk", "item=${item.id} added=$added existing=$existing") }
     }
 

@@ -34,8 +34,17 @@ internal fun withMp3(options: List<DownloadOption>, durationSec: Long = -1): Lis
     val native = audio.filter { !it.extractAudio }
     val best = native.maxWithOrNull(compareBy({ it.ext == "m4a" }, { it.bitrate })) ?: audio.first()
     fun from(source: DownloadOption, m: Made, id: String) = source.copy(
-        id = id, title = m.title, info = m.info, ext = m.ext, mimeType = m.mime, label = null,
-        bitrate = when { m.kbps > 0 -> m.kbps; m.kbps == 0 -> 0; else -> source.bitrate },
+        id = id,
+        title = m.title,
+        info = m.info,
+        ext = m.ext,
+        mimeType = m.mime,
+        label = null,
+        bitrate = when {
+            m.kbps > 0 -> m.kbps
+            m.kbps == 0 -> 0
+            else -> source.bitrate
+        },
         sizeBytes = if (durationSec > 0) bySeconds(durationSec.toDouble(), m.kbps, m.ext, source.sizeBytes) else estimate(source, m.kbps, m.ext),
     )
     val mp3 = from(best, Made("mp3", "audio/mpeg", "MP3 (${MP3_KBPS}K)", "Plays everywhere: cars, speakers, any phone", MP3_KBPS), "mp3-" + best.id)
@@ -82,7 +91,14 @@ internal fun DownloadOption.effectiveKbps(): Int = when {
 }
 
 private fun extRank(ext: String) = when (ext) {
-    "m4a" -> 0; "mp3" -> 1; "webm" -> 2; "opus" -> 3; "aac" -> 4; "flac" -> 5; "wav" -> 6; else -> 7
+    "m4a" -> 0
+    "mp3" -> 1
+    "webm" -> 2
+    "opus" -> 3
+    "aac" -> 4
+    "flac" -> 5
+    "wav" -> 6
+    else -> 7
 }
 
 /**

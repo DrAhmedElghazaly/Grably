@@ -45,10 +45,12 @@ internal object SlideshowMaker {
             val perMs = (musicMs / frames.size).coerceAtLeast(1500)
             val (w, h) = frameSize(frames.first())
             val fit = Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT)))
-            val video = EditedMediaItemSequence.Builder(frames.map { f ->
-                EditedMediaItem.Builder(MediaItem.Builder().setUri(Uri.fromFile(f)).setImageDurationMs(perMs).build())
-                    .setFrameRate(30).setEffects(fit).build()
-            }).build()
+            val video = EditedMediaItemSequence.Builder(
+                frames.map { f ->
+                    EditedMediaItem.Builder(MediaItem.Builder().setUri(Uri.fromFile(f)).setImageDurationMs(perMs).build())
+                        .setFrameRate(30).setEffects(fit).build()
+                },
+            ).build()
             val audio = EditedMediaItemSequence.Builder(
                 EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(music))).setRemoveVideo(true).build(),
             ).build()
@@ -70,9 +72,15 @@ internal object SlideshowMaker {
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
                 .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (cont.isActive) cont.resume(Unit) }
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        if (cont.isActive) cont.resume(Unit)
+                    }
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                        if (cont.isActive) cont.resumeWithException(IOException("Couldn't make the video: ${exportException.message}", exportException))
+                        if (cont.isActive) {
+                            cont.resumeWithException(
+                                IOException("Couldn't make the video: ${exportException.message}", exportException),
+                            )
+                        }
                     }
                 })
                 .build()
@@ -83,7 +91,12 @@ internal object SlideshowMaker {
 
     private fun durationMs(file: File): Long = runCatching {
         MediaMetadataRetriever().run {
-            try { setDataSource(file.path); extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L } finally { release() }
+            try {
+                setDataSource(file.path)
+                extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } finally {
+                release()
+            }
         }
     }.getOrDefault(0L)
 

@@ -12,6 +12,12 @@ indent_size = 4
 max_line_length = 150
 ij_kotlin_allow_trailing_comma = true
 ij_kotlin_allow_trailing_comma_on_call_site = true
+ktlint_code_style = intellij_idea
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# Files are named by feature, not after a single class.
+ktlint_standard_filename = disabled
+# Long string literals and URLs cannot be wrapped by the formatter.
+ktlint_standard_max-line-length = disabled
 
 [*.{yml,yaml,json,toml}]
 indent_size = 2

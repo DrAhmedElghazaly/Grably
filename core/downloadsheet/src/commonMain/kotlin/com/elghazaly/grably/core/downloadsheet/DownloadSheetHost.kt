@@ -1,19 +1,16 @@
 package com.elghazaly.grably.core.downloadsheet
 
-import com.elghazaly.grably.core.designsystem.flatPlaceholder
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.border
-import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,10 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -45,25 +41,25 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.elghazaly.grably.core.common.Format
 import com.elghazaly.grably.core.designsystem.Badge
-import com.elghazaly.grably.core.designsystem.PillButton
 import com.elghazaly.grably.core.designsystem.GrablyIconButton
+import com.elghazaly.grably.core.designsystem.PillButton
+import com.elghazaly.grably.core.designsystem.Strings
+import com.elghazaly.grably.core.designsystem.flatPlaceholder
+import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
+import com.elghazaly.grably.core.designsystem.ltr
 import com.elghazaly.grably.core.designsystem.pressable
 import com.elghazaly.grably.core.designsystem.strings
-import com.elghazaly.grably.core.designsystem.Strings
-import com.elghazaly.grably.core.designsystem.ltr
-import androidx.compose.foundation.shape.CircleShape
 import com.elghazaly.grably.core.model.DownloadOption
 import com.elghazaly.grably.core.model.FormatKind
+import com.elghazaly.grably.core.ui.CornerLabel
+import com.elghazaly.grably.core.ui.ErrorBox
+import com.elghazaly.grably.core.ui.Thumbnail
 import com.elghazaly.grably.core.ui.rememberStorageAccess
 import com.elghazaly.grably.core.ui.rememberToaster
 import com.elghazaly.grably.core.ui.show
-import com.elghazaly.grably.core.ui.CornerLabel
-import com.elghazaly.grably.core.ui.ErrorBox
-import com.elghazaly.grably.core.ui.LoadingBox
-import com.elghazaly.grably.core.ui.Thumbnail
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import kotlinx.coroutines.flow.map
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Place once near the root; shows the format picker whenever [DownloadSheetController.open] is called. */
@@ -129,8 +125,9 @@ fun DownloadSheetHost(
         storage.request { granted ->
             val o = pending
             pending = null
-            if (!granted) toast.show(str.noLinkFound, true)
-            else if (o != null) {
+            if (!granted) {
+                toast.show(str.noLinkFound, true)
+            } else if (o != null) {
                 vm.download(o, cut, subtitleLanguages = pickedSubs.toList())
                 toast.show(str.addedToDownloads)
                 controller.dismiss()
@@ -143,10 +140,15 @@ fun DownloadSheetHost(
     var selectedAudioTrack by remember(t) { mutableStateOf<com.elghazaly.grably.core.model.AudioTrackOption?>(null) }
     val applyAudioTrack = { o: DownloadOption ->
         val track = selectedAudioTrack
-        if (track == null) o
-        else if (o.kind == FormatKind.AUDIO) o.copy(url = track.url, title = "${o.title} (${track.label})")
-        else if (o.audioUrl != null) o.copy(audioUrl = track.url, label = listOfNotNull(o.label, track.label).joinToString(" · "))
-        else o
+        if (track == null) {
+            o
+        } else if (o.kind == FormatKind.AUDIO) {
+            o.copy(url = track.url, title = "${o.title} (${track.label})")
+        } else if (o.audioUrl != null) {
+            o.copy(audioUrl = track.url, label = listOfNotNull(o.label, track.label).joinToString(" · "))
+        } else {
+            o
+        }
     }
 
     val downloadNow = start@{ o: DownloadOption ->
@@ -158,8 +160,11 @@ fun DownloadSheetHost(
                 else -> BatchQuality.BEST
             }
             bulk.start(
-                name = playlist.title, urls = playlist.urls, quality = quality,
-                positions = playlist.positions, numbered = true,
+                name = playlist.title,
+                urls = playlist.urls,
+                quality = quality,
+                positions = playlist.positions,
+                numbered = true,
                 subtitleLanguages = pickedSubs.toList(),
                 audioTrackLabel = selectedAudioTrack?.label,
             )
@@ -185,7 +190,11 @@ fun DownloadSheetHost(
         DownloadLaterDialog(onDismiss = { later = null }) { startAfter, wifiOnly ->
             userPickedHeight?.let { SessionQuality.height = it }
             later = null
-            if (!storage.granted()) { pending = o; askStorage(); return@DownloadLaterDialog }
+            if (!storage.granted()) {
+                pending = o
+                askStorage()
+                return@DownloadLaterDialog
+            }
             vm.download(o, cut, startAfter, wifiOnly, pickedSubs.toList())
             toast.show(if (wifiOnly && startAfter == 0L) str.waitingWifi else str.scheduled + " " + clockTime(startAfter))
             controller.dismiss()
@@ -206,8 +215,15 @@ fun DownloadSheetHost(
     duplicate?.let { (task, option) ->
         AlreadyDownloadedDialog(
             task = task,
-            onOpen = { duplicate = null; controller.dismiss(); onOpenExisting(task) },
-            onDownloadAgain = { duplicate = null; downloadNow(option) },
+            onOpen = {
+                duplicate = null
+                controller.dismiss()
+                onOpenExisting(task)
+            },
+            onDownloadAgain = {
+                duplicate = null
+                downloadNow(option)
+            },
             onDismiss = { duplicate = null },
         )
     }
@@ -232,59 +248,99 @@ fun DownloadSheetHost(
     // Session quality (changed + downloaded earlier this process) wins over the settings default.
     val effectiveQuality = SessionQuality.height?.let { "P$it" } ?: preferred
     val selected = choices.firstOrNull { it.id == selectedId }
-        ?: if (musicOnly) choices.firstOrNull { it.ext != "mp3" } ?: choices.firstOrNull()
-        else defaultChoice(choices, effectiveQuality, fallbackToLower)
+        ?: if (musicOnly) {
+            choices.firstOrNull { it.ext != "mp3" } ?: choices.firstOrNull()
+        } else {
+            defaultChoice(choices, effectiveQuality, fallbackToLower)
+        }
     // A post's photos and videos: all of them ticked to start with.
     var picked by remember(t, ui.options) { mutableStateOf(ui.options.map { it.id }.toSet()) }
     val downloadPicked = start@{
         val chosen = ui.options.filter { it.id in picked }
         if (chosen.isEmpty()) return@start
-        if (!storage.granted()) { askStorage(); return@start }
+        if (!storage.granted()) {
+            askStorage()
+            return@start
+        }
         vm.downloadItems(chosen)
         toast.show(str.addedToDownloads)
         controller.dismiss()
         onDownloadStarted()
     }
 
-    ModalBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+    ModalBottomSheet(
+        onDismissRequest = controller::dismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+    ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
             AnimatedContent(showAll, label = "formats") { all ->
                 Column(Modifier.fillMaxWidth()) {
                     if (all) {
                         Row(Modifier.padding(start = 8.dp, end = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             GrablyIconButton(GrablyIcons.ArrowBack, str.back, { showAll = false })
-                            Text(str.allFormats, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(start = 4.dp))
-                        }
-                    } else if (!ui.loading && !deepSearching) {
-                        if (playlist != null) Row(
-                            Modifier.padding(start = 8.dp, end = 20.dp, bottom = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            GrablyIconButton(GrablyIcons.ArrowBack, str.back, { controller.dismiss(); playlist.onBack() })
                             Text(
-                                "${str.playlist} · ${str.videos(playlist.urls.size)}",
-                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                str.allFormats,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(start = 4.dp),
                             )
                         }
-                        Header(ui, onCut = if (ui.cuttable && ui.options.isNotEmpty() && durationMs > 0) ({
-                            cut = if (cut == null) 0L..durationMs else null
-                        }) else null, cutting = cut != null)
+                    } else if (!ui.loading && !deepSearching) {
+                        if (playlist != null) {
+                            Row(
+                                Modifier.padding(start = 8.dp, end = 20.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GrablyIconButton(GrablyIcons.ArrowBack, str.back, {
+                                    controller.dismiss()
+                                    playlist.onBack()
+                                })
+                                Text(
+                                    "${str.playlist} · ${str.videos(playlist.urls.size)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Header(
+                            ui,
+                            onCut = if (ui.cuttable && ui.options.isNotEmpty() && durationMs > 0) {
+                                (
+                                    {
+                                        cut = if (cut == null) 0L..durationMs else null
+                                    }
+                                    )
+                            } else {
+                                null
+                            },
+                            cutting = cut != null,
+                        )
                         cut?.let { c -> CutPanel(c, durationMs, onChange = { cut = it }, onClose = { cut = null }) }
                     }
                     when {
                         ui.loading -> SheetSkeleton(null)
                         deepSearching -> SheetSkeleton(null)
                         ui.options.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            ErrorBox(str.noVideoFound, if (ui.isLive) null else vm::retry,
-                                Modifier.fillMaxWidth().heightIn(min = 180.dp))
+                            ErrorBox(
+                                str.noVideoFound,
+                                if (ui.isLive) null else vm::retry,
+                                Modifier.fillMaxWidth().heightIn(min = 180.dp),
+                            )
                             if (ui.report.isNotEmpty()) TechDetails(ui.report)
                             val page = ui.pageUrl
-                            if (onOpenInBrowser != null && page != null && !ui.isLive) PillButton(
-                                "Open in browser", { controller.dismiss(); onOpenInBrowser(page) },
-                                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                            )
+                            if (onOpenInBrowser != null && page != null && !ui.isLive) {
+                                PillButton(
+                                    "Open in browser",
+                                    {
+                                        controller.dismiss()
+                                        onOpenInBrowser(page)
+                                    },
+                                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                                )
+                            }
                         }
                         ui.items -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
                             item { SectionLabel(if (ui.options.size > 1) "${ui.options.size} items in this post" else "In this post") }
@@ -295,11 +351,19 @@ fun DownloadSheetHost(
                         else -> {
                             // Flow-style 3-column quality grid for YouTube videos (Screenshot 11); list layout for Music & other sites.
                             val list = if (all) ordered(choices) else quickPicks(choices)
-                            val videoAll = ordered(choices).filter { it.kind == FormatKind.VIDEO }.distinctBy { it.height }.sortedByDescending { it.height }
+                            val videoAll = ordered(
+                                choices,
+                            ).filter { it.kind == FormatKind.VIDEO }.distinctBy { it.height }.sortedByDescending { it.height }
                             val audioQuick = audioChips(choices)
                             if (isYouTube && !musicOnly && !all && videoAll.isNotEmpty()) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                                    Text(str.quality, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+                                    Text(
+                                        str.quality,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                                    )
                                     // Window anchored low: the 6 lowest qualities, descending top-left to
                                     // bottom-right (1080..144, or 1440..240 when 144 is missing).
                                     // Anything higher lives in All formats.
@@ -313,11 +377,16 @@ fun DownloadSheetHost(
                                                     Modifier
                                                         .weight(1f)
                                                         .clip(RoundedCornerShape(16.dp))
-                                                        .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                        .background(
+                                                            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                        )
                                                         .pressable(scaleDown = 0.95f, onClick = { pick(o) })
                                                         .padding(horizontal = 12.dp, vertical = 12.dp),
                                                 ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    ) {
                                                         Text(
                                                             "${o.height}p",
                                                             style = MaterialTheme.typography.titleSmall,
@@ -361,7 +430,9 @@ fun DownloadSheetHost(
                                                 Box(
                                                     Modifier
                                                         .clip(RoundedCornerShape(50))
-                                                        .background(if (isPicked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                        .background(
+                                                            if (isPicked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                        )
                                                         .pressable(scaleDown = 0.94f, onClick = { selectedAudioTrack = tr })
                                                         .padding(horizontal = 12.dp, vertical = 7.dp),
                                                 ) {
@@ -377,7 +448,13 @@ fun DownloadSheetHost(
                                         }
                                     }
                                     if (audioQuick.isNotEmpty()) {
-                                        Text(str.audio, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+                                        Text(
+                                            str.audio,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+                                        )
                                         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             audioQuick.forEach { o ->
                                                 val active = o.id == selected?.id
@@ -386,7 +463,9 @@ fun DownloadSheetHost(
                                                     Modifier
                                                         .weight(1f)
                                                         .clip(RoundedCornerShape(14.dp))
-                                                        .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                        .background(
+                                                            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                        )
                                                         .pressable(scaleDown = 0.95f, onClick = { pick(o) })
                                                         .padding(horizontal = 10.dp, vertical = 10.dp),
                                                 ) {
@@ -397,11 +476,13 @@ fun DownloadSheetHost(
                                                         color = if (active) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 1,
                                                     )
-                                                    if (sz > 0) Text(
-                                                        ltr("~${Format.bytes(sz)}"),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (active) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
+                                                    if (sz > 0) {
+                                                        Text(
+                                                            ltr("~${Format.bytes(sz)}"),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (active) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -417,7 +498,12 @@ fun DownloadSheetHost(
                                         // One chip per language (own captions before auto), horizontal scroll, tap adds/removes.
                                         val subTracks = ui.subtitles.groupBy { it.language }
                                             .map { (_, tracks) -> tracks.minByOrNull { it.autoGenerated }!! }
-                                            .sortedWith(compareBy({ it.language.substringBefore('-').lowercase() !in setOf("ar", "en") }, { it.label.lowercase() }))
+                                            .sortedWith(
+                                                compareBy(
+                                                    { it.language.substringBefore('-').lowercase() !in setOf("ar", "en") },
+                                                    { it.label.lowercase() },
+                                                ),
+                                            )
                                         androidx.compose.foundation.lazy.LazyRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -427,7 +513,9 @@ fun DownloadSheetHost(
                                                 Box(
                                                     Modifier
                                                         .clip(RoundedCornerShape(50))
-                                                        .background(if (isPicked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                        .background(
+                                                            if (isPicked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                        )
                                                         .pressable(scaleDown = 0.94f, onClick = {
                                                             pickedSubs = if (isPicked) pickedSubs - track.language else pickedSubs + track.language
                                                         })
@@ -448,8 +536,18 @@ fun DownloadSheetHost(
                                         Modifier.fillMaxWidth().pressable(scaleDown = 0.99f, onClick = { showAll = true }).padding(vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text("${str.allFormats} (${ordered(choices).size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                                        Icon(GrablyIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        Text(
+                                            "${str.allFormats} (${ordered(choices).size})",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Icon(
+                                            GrablyIcons.ChevronRight,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     }
                                 }
                             } else {
@@ -464,17 +562,31 @@ fun DownloadSheetHost(
                                         item { SectionLabel(str.video) }
                                         items(video, key = { it.id }) { OptionRow(it, all, it.id == selected?.id) { pick(it) } }
                                     }
-                                    if (!all && choices.size > list.size) item {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(top = 4.dp).pressable(scaleDown = 0.99f, onClick = { showAll = true })
-                                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(str.moreFormats, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.weight(1f))
-                                            Text("${str.all} ${ordered(choices).size}", style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Icon(GrablyIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    if (!all && choices.size > list.size) {
+                                        item {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(top = 4.dp).pressable(scaleDown = 0.99f, onClick = { showAll = true })
+                                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    str.moreFormats,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Text(
+                                                    "${str.all} ${ordered(choices).size}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Icon(
+                                                    GrablyIcons.ChevronRight,
+                                                    null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -493,7 +605,8 @@ fun DownloadSheetHost(
                     },
                     { downloadPicked() },
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp),
-                    icon = GrablyIcons.Download, enabled = n > 0,
+                    icon = GrablyIcons.Download,
+                    enabled = n > 0,
                 )
             } else if (!ui.loading && !deepSearching && selected != null) {
                 val size = selected.shownSize()
@@ -502,15 +615,29 @@ fun DownloadSheetHost(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     PillButton(
                         // The cut's times are in the panel above; the button only says it's a cut.
-                        (if (playlist != null) "${str.download} · ${str.videos(playlist.urls.size)} · "
-                         else if (c != null) "${str.downloadCut} · " else "${str.download} · ") + shortName(selected, str) +
+                        (
+                            if (playlist != null) {
+                                "${str.download} · ${str.videos(playlist.urls.size)} · "
+                            } else if (c != null) {
+                                "${str.downloadCut} · "
+                            } else {
+                                "${str.download} · "
+                            }
+                            ) + shortName(selected, str) +
                             (if (shown > 0) " · " + (if (c != null) "~" else "") + Format.bytes(shown) else ""),
                         { startDownload(selected) },
                         Modifier.weight(1f),
                         icon = GrablyIcons.Download,
                     )
-                    if (playlist == null) GrablyIconButton(GrablyIcons.Schedule, str.downloadLater, { later = selected }, Modifier.padding(start = 8.dp),
-                        container = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    if (playlist == null) {
+                        GrablyIconButton(
+                            GrablyIcons.Schedule,
+                            str.downloadLater,
+                            { later = selected },
+                            Modifier.padding(start = 8.dp),
+                            container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                    }
                 }
             }
         }
@@ -545,8 +672,7 @@ object SessionQuality {
 }
 
 /** "Audio only" from a video shows about an eighth of the video's size; formats made from it carry their own estimate. */
-private fun DownloadOption.shownSize(): Long =
-    if (extractAudio && totalSize > 0 && ext !in setOf("mp3", "flac", "wav", "aac", "opus")) totalSize / 8 else totalSize
+private fun DownloadOption.shownSize(): Long = if (extractAudio && totalSize > 0 && ext !in setOf("mp3", "flac", "wav", "aac", "opus")) totalSize / 8 else totalSize
 
 /** "720p", "HD", "M4A" — what the Download button says. */
 private fun shortName(o: DownloadOption, str: Strings): String = when {
@@ -573,7 +699,11 @@ private fun SheetSkeleton(caption: String?) {
         repeat(4) { i ->
             Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(bone).flatPlaceholder())
-                Box(Modifier.padding(start = 14.dp).width(if (i % 2 == 0) 120.dp else 150.dp).height(13.dp).clip(RoundedCornerShape(7.dp)).background(bone).flatPlaceholder())
+                Box(
+                    Modifier.padding(
+                        start = 14.dp,
+                    ).width(if (i % 2 == 0) 120.dp else 150.dp).height(13.dp).clip(RoundedCornerShape(7.dp)).background(bone).flatPlaceholder(),
+                )
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.width(48.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(bone).flatPlaceholder())
                 Box(Modifier.padding(start = 14.dp).size(20.dp).clip(CircleShape).background(bone).flatPlaceholder())
@@ -582,8 +712,12 @@ private fun SheetSkeleton(caption: String?) {
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(bone).flatPlaceholder())
         caption?.let {
-            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
+            Text(
+                it,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp),
+            )
         }
     }
 }
@@ -631,12 +765,17 @@ private fun TechDetails(report: List<String>) {
         if (open) {
             val text = report.joinToString("\n")
             Text(
-                text, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                text,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp),
+                modifier = Modifier.fillMaxWidth().clip(
+                    RoundedCornerShape(12.dp),
+                ).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp),
             )
             Text(
-                str.copyDetails, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                str.copyDetails,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).pressable(onClick = {
                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
                     toast.show(str.copied)
@@ -648,32 +787,52 @@ private fun TechDetails(report: List<String>) {
 
 @Composable
 private fun Header(ui: SheetUi, onCut: (() -> Unit)? = null, cutting: Boolean = false) {
-    Row(Modifier.padding(start = 20.dp, end = if (onCut != null) 8.dp else 20.dp, top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.padding(start = 20.dp, end = if (onCut != null) 8.dp else 20.dp, top = 2.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Thumbnail(ui.thumbnail, Modifier.width(104.dp).aspectRatio(16f / 9f), corner = 12) { CornerLabel(Format.duration(ui.durationSec)) }
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
-            Text(ui.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
+            Text(
+                ui.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             ui.pageUrl?.let { u ->
                 com.elghazaly.grably.core.common.Urls.host(u)?.removePrefix("www.")?.let { host ->
-                    Text(host, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 3.dp))
+                    Text(
+                        host,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
                 }
             }
         }
         // Small and quiet on purpose: cutting is an extra, not the main action.
-        if (onCut != null) GrablyIconButton(
-            GrablyIcons.ContentCut, if (cutting) "Download the whole video" else "Cut: download only a part",
-            onCut, tint = if (cutting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            container = if (cutting) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-            size = 40.dp, iconSize = 20.dp, modifier = Modifier.padding(start = 4.dp),
-        )
+        if (onCut != null) {
+            GrablyIconButton(
+                GrablyIcons.ContentCut,
+                if (cutting) "Download the whole video" else "Cut: download only a part",
+                onCut,
+                tint = if (cutting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                container = if (cutting) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                size = 40.dp,
+                iconSize = 20.dp,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
     }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, bottom = 2.dp),
     )
 }
@@ -711,24 +870,46 @@ private fun OptionRow(o: DownloadOption, detailed: Boolean, selected: Boolean, o
             .heightIn(min = if (detailed) 58.dp else 50.dp).padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(if (audio) GrablyIcons.MusicNote else GrablyIcons.PlayCircle, null, tint = tint, modifier = Modifier.size(18.dp))
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(displayTitle(o, strings()), style = MaterialTheme.typography.bodyMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(
+                    displayTitle(o, strings()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
                 qualityBadge(o.height)?.let { Badge(it, Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary) }
             }
-            if (detailed) Text(hint(o), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detailed) {
+                Text(
+                    hint(o),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         val size = o.shownSize()
-        Text(if (size > 0) ltr((if (o.extractAudio) "~" else "") + Format.bytes(size)) else "", style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+        Text(
+            if (size > 0) ltr((if (o.extractAudio) "~" else "") + Format.bytes(size)) else "",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
         // Radio mark: filled with a check when chosen.
         Box(
-            Modifier.size(20.dp).clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+            Modifier.size(
+                20.dp,
+            ).clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
                 .then(if (selected) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)),
             contentAlignment = Alignment.Center,
         ) {
@@ -745,15 +926,25 @@ private fun ItemRow(o: DownloadOption, checked: Boolean, onToggle: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Thumbnail(o.thumbnail, Modifier.size(56.dp), corner = 10) {
-            if (o.kind == FormatKind.VIDEO) Icon(GrablyIcons.PlayCircle, null, tint = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.align(Alignment.Center).size(22.dp))
+            if (o.kind == FormatKind.VIDEO) {
+                Icon(
+                    GrablyIcons.PlayCircle,
+                    null,
+                    tint = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.align(Alignment.Center).size(22.dp),
+                )
+            }
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(displayTitle(o, strings()), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Text(o.info, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(
-            Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (checked) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+            Modifier.size(
+                22.dp,
+            ).clip(
+                RoundedCornerShape(6.dp),
+            ).background(if (checked) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
                 .then(if (checked) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))),
             contentAlignment = Alignment.Center,
         ) { if (checked) Icon(GrablyIcons.Check, null, tint = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.size(16.dp)) }
@@ -771,14 +962,22 @@ private fun AlreadyDownloadedDialog(
     val done = task.status == com.elghazaly.grably.core.model.DownloadStatus.COMPLETED
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         androidx.compose.material3.Surface(
-            shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 0.dp,
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 0.dp,
         ) {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (done) strings().alreadyDownloaded else strings().alreadyDownloading, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold)
-                Text(if (done) "Do you want to download it again?" else "It's in your downloads now. Download another copy?",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp))
+                Text(
+                    if (done) strings().alreadyDownloaded else strings().alreadyDownloading,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (done) "Do you want to download it again?" else "It's in your downloads now. Download another copy?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
                 Row(
                     Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(10.dp),
@@ -786,17 +985,31 @@ private fun AlreadyDownloadedDialog(
                 ) {
                     Thumbnail(task.thumbnail, Modifier.width(88.dp).aspectRatio(16f / 9f), corner = 10)
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text(task.title + (task.quality?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            task.title + (task.quality?.let { " ($it)" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         val meta = listOfNotNull(
                             task.durationSec.takeIf { it > 0 }?.let { Format.duration(it) },
                             task.totalBytes.takeIf { it > 0 }?.let { Format.bytes(it) },
                         ).joinToString("  ·  ")
-                        if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                meta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                 }
-                Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.padding(top = 18.dp).fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                ) {
                     PillButton(if (done) strings().open else strings().view, onOpen, Modifier.weight(1f), secondary = true)
                     PillButton(strings().downloadAgain, onDownloadAgain, Modifier.weight(1.9f))
                 }
@@ -818,9 +1031,19 @@ private fun CutPanel(range: LongRange, durationMs: Long, onChange: (LongRange) -
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(GrablyIcons.ContentCut, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-            Text("${strings().cut} · ${clipTime(range.last - range.first)}", style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f).padding(start = 8.dp))
-            GrablyIconButton(GrablyIcons.Close, strings().cancel, onClose, size = 36.dp, iconSize = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "${strings().cut} · ${clipTime(range.last - range.first)}",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
+            )
+            GrablyIconButton(
+                GrablyIcons.Close,
+                strings().cancel,
+                onClose,
+                size = 36.dp,
+                iconSize = 18.dp,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         androidx.compose.material3.RangeSlider(
             value = range.first.toFloat()..range.last.toFloat(),
@@ -878,7 +1101,11 @@ private fun DownloadLaterDialog(onDismiss: () -> Unit, onPick: (startAfter: Long
             onDismissRequest = onDismiss,
             title = { Text(strings().startAt) },
             text = { androidx.compose.material3.TimePicker(state) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { onPick(com.elghazaly.grably.core.model.DownloadLater.at(state.hour, state.minute), wifi) }) { Text(strings().schedule) } },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    onPick(com.elghazaly.grably.core.model.DownloadLater.at(state.hour, state.minute), wifi)
+                }) { Text(strings().schedule) }
+            },
             dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(strings().cancel) } },
         )
         return
@@ -906,7 +1133,11 @@ private fun DownloadLaterDialog(onDismiss: () -> Unit, onPick: (startAfter: Long
 
 @Composable
 private fun LaterRow(title: String, hint: String?, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable(scaleDown = 0.98f, onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp)) {
+    Column(
+        Modifier.fillMaxWidth().clip(
+            RoundedCornerShape(12.dp),
+        ).pressable(scaleDown = 0.98f, onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+    ) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -10,7 +10,8 @@ import java.util.prefs.Preferences
 internal actual val platformDataModule: org.koin.core.module.Module = module {
     single<LibraryRepository> {
         LibraryRepositoryImpl(
-            get(), get(),
+            get(),
+            get(),
             partsDir = DesktopDirs.parts,
             vaultRoot = File(DesktopDirs.data, "vault"),
             scanFiles = {},
@@ -18,10 +19,15 @@ internal actual val platformDataModule: org.koin.core.module.Module = module {
     }
     single<BrowserRepository> {
         val prefs = Preferences.userRoot().node("com/elghazaly/grably/sites")
-        BrowserRepositoryImpl(get(), get(), get(), object : OneTimeFlags {
-            override fun isSet(name: String) = prefs.getBoolean(name, false)
-            override fun set(name: String) = prefs.putBoolean(name, true)
-        })
+        BrowserRepositoryImpl(
+            get(),
+            get(),
+            get(),
+            object : OneTimeFlags {
+                override fun isSet(name: String) = prefs.getBoolean(name, false)
+                override fun set(name: String) = prefs.putBoolean(name, true)
+            },
+        )
     }
     // The phone gallery tab isn't part of the desktop app; an empty library keeps shared screens working.
     single<GalleryRepository> {

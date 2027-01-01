@@ -6,8 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AudioFormatsTest {
-    private fun audio(id: String, ext: String, kbps: Int, extract: Boolean = false) =
-        DownloadOption(id, FormatKind.AUDIO, id, "", ext, "audio/$ext", "https://x/$id", bitrate = kbps, extractAudio = extract)
+    private fun audio(id: String, ext: String, kbps: Int, extract: Boolean = false) = DownloadOption(id, FormatKind.AUDIO, id, "", ext, "audio/$ext", "https://x/$id", bitrate = kbps, extractAudio = extract)
     private fun video(id: String) = DownloadOption(id, FormatKind.VIDEO, id, "", "mp4", "video/mp4", "https://x/$id", height = 720)
 
     @Test
@@ -84,8 +83,7 @@ class DefaultChoiceTest {
 }
 
 class AudioSortingTest {
-    private fun a(id: String, title: String, ext: String, kbps: Int, url: String = "https://x/$id") =
-        DownloadOption(id, FormatKind.AUDIO, title, "", ext, "audio/$ext", url, bitrate = kbps)
+    private fun a(id: String, title: String, ext: String, kbps: Int, url: String = "https://x/$id") = DownloadOption(id, FormatKind.AUDIO, title, "", ext, "audio/$ext", url, bitrate = kbps)
 
     // Real YouTube shape: Fast 128K M4A, low 48K M4A, Opus 160K, made MP3s, AAC/Opus repackages, lossless.
     private val all = listOf(

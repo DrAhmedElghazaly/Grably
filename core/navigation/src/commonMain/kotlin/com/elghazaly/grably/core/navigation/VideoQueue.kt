@@ -10,9 +10,13 @@ import com.elghazaly.grably.core.model.MediaItem
 object VideoQueue {
     @Volatile var name: String = ""
         private set
+
     @Volatile private var items: List<MediaItem> = emptyList()
 
-    fun start(name: String, items: List<MediaItem>) { this.name = name; this.items = items }
+    fun start(name: String, items: List<MediaItem>) {
+        this.name = name
+        this.items = items
+    }
 
     private fun same(a: String, b: String) = a == b || Urls.youtubeVideoId(a)?.let { it == Urls.youtubeVideoId(b) } == true
 

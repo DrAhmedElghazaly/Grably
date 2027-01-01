@@ -19,6 +19,7 @@ interface UniversalExtractor {
     /** False on platforms without this reader. */
     val isReady: Boolean
     suspend fun extract(url: String, headers: Map<String, String> = emptyMap()): ExtractedPage?
+
     /** Pulls the latest site support (like SnapTube's server-side rules). Returns the new version, if any. */
     suspend fun update(): String?
 }

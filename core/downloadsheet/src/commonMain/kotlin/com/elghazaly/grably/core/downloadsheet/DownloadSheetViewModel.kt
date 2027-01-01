@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.elghazaly.grably.core.data.MediaRepository
 import com.elghazaly.grably.core.download.DownloadManager
-import com.elghazaly.grably.core.extractor.StreamCandidate
 import com.elghazaly.grably.core.extractor.StreamResolver
 import com.elghazaly.grably.core.extractor.UniversalExtractor
 import com.elghazaly.grably.core.extractor.WebMediaFinder
@@ -12,12 +11,12 @@ import com.elghazaly.grably.core.model.DownloadOption
 import com.elghazaly.grably.core.model.DownloadRequest
 import com.elghazaly.grably.core.model.FormatKind
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 data class SheetUi(
     val loading: Boolean = true,
@@ -58,8 +57,11 @@ class DownloadSheetViewModel(
         // Every format shows its size: ask the server for any the site didn't report (one tiny request each).
         viewModelScope.launch {
             _ui.collect { s ->
-                val missing = s.options.filter { it.protocol == com.elghazaly.grably.core.model.StreamProtocol.HTTP &&
-                    (it.sizeBytes <= 0 || it.audioUrl != null && it.audioSizeBytes <= 0) && it.id !in sizeChecked }
+                val missing = s.options.filter {
+                    it.protocol == com.elghazaly.grably.core.model.StreamProtocol.HTTP &&
+                        (it.sizeBytes <= 0 || it.audioUrl != null && it.audioSizeBytes <= 0) &&
+                        it.id !in sizeChecked
+                }
                 if (missing.isEmpty()) return@collect
                 sizeChecked += missing.map { it.id }
                 val sized = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -97,12 +99,22 @@ class DownloadSheetViewModel(
         job?.cancel()
         when (target) {
             is SheetTarget.Direct -> _ui.value = SheetUi(
-                loading = false, title = target.title, thumbnail = target.thumbnail,
-                pageUrl = target.pageUrl, options = target.options, headers = target.headers, items = target.items,
+                loading = false,
+                title = target.title,
+                thumbnail = target.thumbnail,
+                pageUrl = target.pageUrl,
+                options = target.options,
+                headers = target.headers,
+                items = target.items,
             )
             is SheetTarget.Sniffed -> {
-                _ui.value = SheetUi(loading = true, title = target.title, thumbnail = target.thumbnail, pageUrl = target.pageUrl,
-                    durationSec = target.durationSec?.toLong() ?: -1)
+                _ui.value = SheetUi(
+                    loading = true,
+                    title = target.title,
+                    thumbnail = target.thumbnail,
+                    pageUrl = target.pageUrl,
+                    durationSec = target.durationSec?.toLong() ?: -1,
+                )
                 job = viewModelScope.launch {
                     // A Facebook reel/video address names the one being watched: read that post itself. The page's
                     // own data and the files it loaded belong to every reel scrolled past.
@@ -110,8 +122,10 @@ class DownloadSheetViewModel(
                     if (fbId != null) {
                         // Both at once: the public page has the title and thumbnail (the signed-in one doesn't); the
                         // signed-in one also works for posts only friends can see.
-                        val public = async { runCatching { universal.extract(target.pageUrl, emptyMap()) }.getOrNull()?.takeIf { it.options.isNotEmpty() } }
-                        val signedIn = async { runCatching { universal.extract(target.pageUrl, target.headers) }.getOrNull()?.takeIf { it.options.isNotEmpty() } }
+                        val public =
+                            async { runCatching { universal.extract(target.pageUrl, emptyMap()) }.getOrNull()?.takeIf { it.options.isNotEmpty() } }
+                        val signedIn =
+                            async { runCatching { universal.extract(target.pageUrl, target.headers) }.getOrNull()?.takeIf { it.options.isNotEmpty() } }
                         val mine = signedIn.await()
                         // The public read usually finishes first; don't wait long for it once the signed-in one is in.
                         val open = if (mine == null) public.await() else kotlinx.coroutines.withTimeoutOrNull(4000) { public.await() }
@@ -122,8 +136,11 @@ class DownloadSheetViewModel(
                                 // Never a pile of "Facebook video (1)", "(2)"…: the reel's own number tells them apart.
                                 ?: "Facebook reel ${fbId.takeLast(8)}"
                             _ui.value = _ui.value.copy(
-                                loading = false, options = fb.options, headers = if (fb === open) fb.headers else target.headers + fb.headers,
-                                title = title, thumbnail = open?.thumbnail ?: fb.thumbnail ?: _ui.value.thumbnail,
+                                loading = false,
+                                options = fb.options,
+                                headers = if (fb === open) fb.headers else target.headers + fb.headers,
+                                title = title,
+                                thumbnail = open?.thumbnail ?: fb.thumbnail ?: _ui.value.thumbnail,
                                 durationSec = fb.durationSec?.toLong() ?: _ui.value.durationSec,
                                 report = listOf("facebook post $fbId → ${fb.options.size} formats (${if (fb === open) "public" else "signed in"})"),
                             )
@@ -149,7 +166,12 @@ class DownloadSheetViewModel(
                         }
                     }
                     _ui.value = _ui.value.copy(
-                        loading = false, options = options, headers = headers, report = report, title = title, thumbnail = thumb,
+                        loading = false,
+                        options = options,
+                        headers = headers,
+                        report = report,
+                        title = title,
+                        thumbnail = thumb,
                         error = if (options.isEmpty()) "Couldn't get this video. It may be protected (DRM) or still loading — let it play a few seconds and try again." else null,
                     )
                 }
@@ -165,30 +187,45 @@ class DownloadSheetViewModel(
                         if (r.options.isNotEmpty()) break
                         r = links.resolve(u)
                     }
-                    val scale = if (r.durationSec > 0 && target.totalDurationSec > 0)
-                        target.totalDurationSec.toDouble() / r.durationSec else 1.0
+                    val scale = if (r.durationSec > 0 && target.totalDurationSec > 0) {
+                        target.totalDurationSec.toDouble() / r.durationSec
+                    } else {
+                        1.0
+                    }
                     fun scaled(n: Long) = if (n > 0) (n * scale).toLong().coerceAtLeast(1) else n
                     // If every sampled video is blocked, still show the sheet with standard qualities
                     // (estimated totals); each video is resolved for real when its download starts.
-                    val effective = if (r.options.isNotEmpty()) r else r.copy(
-                        error = null,
-                        durationSec = target.totalDurationSec,
-                        options = listOf(144 to 200, 240 to 400, 360 to 700, 480 to 1200, 720 to 2500, 1080 to 4500).map { (h, kbps) ->
-                            com.elghazaly.grably.core.model.DownloadOption(
-                                id = "pl-$h", kind = FormatKind.VIDEO, title = "${h}p", info = "", ext = "mp4",
-                                mimeType = "video/mp4", url = "", height = h,
-                                sizeBytes = kbps * 1000L / 8 * target.totalDurationSec,
-                            )
-                        } + com.elghazaly.grably.core.model.DownloadOption(
-                            id = "pl-audio", kind = FormatKind.AUDIO, title = "Fast", info = "", ext = "m4a",
-                            mimeType = "audio/mp4", url = "", bitrate = 128,
-                            sizeBytes = 128 * 1000L / 8 * target.totalDurationSec,
-                        ),
-                    )
+                    val effective = if (r.options.isNotEmpty()) {
+                        r
+                    } else {
+                        r.copy(
+                            error = null,
+                            durationSec = target.totalDurationSec,
+                            options = listOf(144 to 200, 240 to 400, 360 to 700, 480 to 1200, 720 to 2500, 1080 to 4500).map { (h, kbps) ->
+                                com.elghazaly.grably.core.model.DownloadOption(
+                                    id = "pl-$h", kind = FormatKind.VIDEO, title = "${h}p", info = "", ext = "mp4",
+                                    mimeType = "video/mp4", url = "", height = h,
+                                    sizeBytes = kbps * 1000L / 8 * target.totalDurationSec,
+                                )
+                            } + com.elghazaly.grably.core.model.DownloadOption(
+                                id = "pl-audio", kind = FormatKind.AUDIO, title = "Fast", info = "", ext = "m4a",
+                                mimeType = "audio/mp4", url = "", bitrate = 128,
+                                sizeBytes = 128 * 1000L / 8 * target.totalDurationSec,
+                            ),
+                        )
+                    }
                     _ui.value = effective.copy(
-                        title = target.title, thumbnail = target.thumbnail ?: r.thumbnail,
-                        durationSec = target.totalDurationSec, cuttable = false,
-                        options = if (r.options.isEmpty()) effective.options else effective.options.map { it.copy(sizeBytes = scaled(it.sizeBytes), audioSizeBytes = scaled(it.audioSizeBytes)) },
+                        title = target.title,
+                        thumbnail = target.thumbnail ?: r.thumbnail,
+                        durationSec = target.totalDurationSec,
+                        cuttable = false,
+                        options = if (r.options.isEmpty()) {
+                            effective.options
+                        } else {
+                            effective.options.map {
+                                it.copy(sizeBytes = scaled(it.sizeBytes), audioSizeBytes = scaled(it.audioSizeBytes))
+                            }
+                        },
                     )
                 }
             }
@@ -229,11 +266,23 @@ class DownloadSheetViewModel(
 
     /** [clip]: only this part of the video (ms), or null for all of it. */
     /** [startAfter] / [wifiOnly]: "Download later" (0 / false = now). */
-    fun download(option: DownloadOption, clip: LongRange? = null, startAfter: Long = 0, wifiOnly: Boolean = false, subtitleLanguages: List<String> = emptyList()) {
+    fun download(
+        option: DownloadOption,
+        clip: LongRange? = null,
+        startAfter: Long = 0,
+        wifiOnly: Boolean = false,
+        subtitleLanguages: List<String> = emptyList(),
+    ) {
         val s = _ui.value
         // Not viewModelScope: the share sheet's activity finishes the moment a format is tapped, which would
         // cancel the request before it's saved.
-        val request = option.toRequest(s.title, s.pageUrl, s.thumbnail, s.durationSec, s.headers).copy(startAfter = startAfter, wifiOnly = wifiOnly, subtitleLanguages = subtitleLanguages)
+        val request = option.toRequest(
+            s.title,
+            s.pageUrl,
+            s.thumbnail,
+            s.durationSec,
+            s.headers,
+        ).copy(startAfter = startAfter, wifiOnly = wifiOnly, subtitleLanguages = subtitleLanguages)
         downloads.submit(if (clip == null) request else clipRequest(request, option, clip, s.durationSec))
     }
 }
@@ -241,7 +290,9 @@ class DownloadSheetViewModel(
 /** "1:23" / "1:02:03". */
 internal fun clipTime(ms: Long): String {
     val t = ms.coerceAtLeast(0) / 1000
-    val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
+    val h = t / 3600
+    val m = (t % 3600) / 60
+    val sec = t % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
@@ -259,16 +310,20 @@ internal fun parseClipTime(text: String): Long? {
 internal fun clipRequest(request: DownloadRequest, option: DownloadOption, clip: LongRange, durationSec: Long): DownloadRequest {
     fun label(ms: Long): String {
         val t = ms / 1000
-        val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
+        val h = t / 3600
+        val m = (t % 3600) / 60
+        val sec = t % 60
         return (if (h > 0) "${h}h" else "") + (if (h > 0 || m > 0) "${m}m" else "") + "${sec}s"
     }
     val share = if (durationSec > 0) ((clip.last - clip.first) / 1000.0 / durationSec).coerceIn(0.0, 1.0) else 1.0
     fun scaled(n: Long) = if (n > 0) (n * share).toLong().coerceAtLeast(1) else n
     return request.copy(
         title = "${request.title} (cut ${label(clip.first)}-${label(clip.last)})",
-        clipStartMs = clip.first, clipEndMs = clip.last,
+        clipStartMs = clip.first,
+        clipEndMs = clip.last,
         durationSec = ((clip.last - clip.first) / 1000).coerceAtLeast(1),
-        sizeBytes = scaled(option.sizeBytes), audioSizeBytes = scaled(option.audioSizeBytes),
+        sizeBytes = scaled(option.sizeBytes),
+        audioSizeBytes = scaled(option.audioSizeBytes),
     )
 }
 
@@ -277,14 +332,26 @@ internal fun clipRequest(request: DownloadRequest, option: DownloadOption, clip:
  * Shown as the post's items, all ticked.
  */
 fun photoPostOptions(photos: List<String>, music: String?): List<DownloadOption> = buildList {
-    if (music != null) add(DownloadOption(
-        id = "slides", kind = FormatKind.VIDEO, title = "Video with sound", info = "Photos with the post's music · MP4",
-        ext = "mp4", mimeType = "video/mp4", url = music, images = photos, thumbnail = photos.first(),
-    ))
+    if (music != null) {
+        add(
+            DownloadOption(
+                id = "slides", kind = FormatKind.VIDEO, title = "Video with sound", info = "Photos with the post's music · MP4",
+                ext = "mp4", mimeType = "video/mp4", url = music, images = photos, thumbnail = photos.first(),
+            ),
+        )
+    }
     photos.forEachIndexed { i, p ->
-        add(DownloadOption(
-            id = "photo$i", kind = FormatKind.IMAGE, title = "Photo ${i + 1}", info = "JPG",
-            ext = "jpg", mimeType = "image/jpeg", url = p, thumbnail = p,
-        ))
+        add(
+            DownloadOption(
+                id = "photo$i",
+                kind = FormatKind.IMAGE,
+                title = "Photo ${i + 1}",
+                info = "JPG",
+                ext = "jpg",
+                mimeType = "image/jpeg",
+                url = p,
+                thumbnail = p,
+            ),
+        )
     }
 }

@@ -12,7 +12,10 @@ class TsTailTest {
 
     private fun packet(pid: Int, section: IntArray): ByteArray {
         val p = ByteArray(188) { 0xFF.toByte() }
-        p[0] = 0x47; p[1] = (0x40 or (pid shr 8)).toByte(); p[2] = pid.toByte(); p[3] = 0x10
+        p[0] = 0x47
+        p[1] = (0x40 or (pid shr 8)).toByte()
+        p[2] = pid.toByte()
+        p[3] = 0x10
         p[4] = 0 // pointer field
         section.forEachIndexed { i, b -> p[5 + i] = b.toByte() }
         return p
@@ -20,8 +23,13 @@ class TsTailTest {
 
     // PAT: program 1 → PMT on PID 0x1000. PMT: AAC on 0x101, H.264 on 0x100 (CRCs aren't checked).
     private val pat = packet(0, intArrayOf(0x00, 0xB0, 0x0D, 0, 1, 0xC1, 0, 0, 0, 1, 0xF0, 0x00, 0, 0, 0, 0))
-    private val pmt = packet(0x1000, intArrayOf(0x02, 0xB0, 0x17, 0, 1, 0xC1, 0, 0, 0xE1, 0x00, 0xF0, 0x00,
-        0x0F, 0xE1, 0x01, 0xF0, 0x00, 0x1B, 0xE1, 0x00, 0xF0, 0x00, 0, 0, 0, 0))
+    private val pmt = packet(
+        0x1000,
+        intArrayOf(
+            0x02, 0xB0, 0x17, 0, 1, 0xC1, 0, 0, 0xE1, 0x00, 0xF0, 0x00,
+            0x0F, 0xE1, 0x01, 0xF0, 0x00, 0x1B, 0xE1, 0x00, 0xF0, 0x00, 0, 0, 0, 0,
+        ),
+    )
 
     @Test
     fun findsTheVideoStream() {

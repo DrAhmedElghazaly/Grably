@@ -62,13 +62,19 @@ object MediaMerger {
     /** MP4 or WebM for this set of track mimes, or null if neither can hold all of them. */
     internal fun containerFor(mimes: List<String>, sdk: Int = Build.VERSION.SDK_INT): Int? {
         val mp4 = setOf(
-            MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC, MediaFormat.MIMETYPE_VIDEO_MPEG4,
-            MediaFormat.MIMETYPE_VIDEO_H263, MediaFormat.MIMETYPE_AUDIO_AAC, MediaFormat.MIMETYPE_AUDIO_AMR_NB,
+            MediaFormat.MIMETYPE_VIDEO_AVC,
+            MediaFormat.MIMETYPE_VIDEO_HEVC,
+            MediaFormat.MIMETYPE_VIDEO_MPEG4,
+            MediaFormat.MIMETYPE_VIDEO_H263,
+            MediaFormat.MIMETYPE_AUDIO_AAC,
+            MediaFormat.MIMETYPE_AUDIO_AMR_NB,
             MediaFormat.MIMETYPE_AUDIO_AMR_WB,
         ) + (if (sdk >= 34) setOf("video/av01") else emptySet())
         val webm = setOf(
-            MediaFormat.MIMETYPE_VIDEO_VP8, MediaFormat.MIMETYPE_VIDEO_VP9,
-            MediaFormat.MIMETYPE_AUDIO_OPUS, MediaFormat.MIMETYPE_AUDIO_VORBIS,
+            MediaFormat.MIMETYPE_VIDEO_VP8,
+            MediaFormat.MIMETYPE_VIDEO_VP9,
+            MediaFormat.MIMETYPE_AUDIO_OPUS,
+            MediaFormat.MIMETYPE_AUDIO_VORBIS,
         )
         return when {
             mimes.all { it in mp4 } -> MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
@@ -145,7 +151,10 @@ object MediaMerger {
         var bestTime = Long.MAX_VALUE
         for (i in readers.indices) {
             val t = readers[i].nextTime() ?: continue
-            if (best == null || t < bestTime) { best = i; bestTime = t }
+            if (best == null || t < bestTime) {
+                best = i
+                bestTime = t
+            }
         }
         return best
     }
@@ -208,4 +217,3 @@ object MediaMerger {
         }
     }
 }
-

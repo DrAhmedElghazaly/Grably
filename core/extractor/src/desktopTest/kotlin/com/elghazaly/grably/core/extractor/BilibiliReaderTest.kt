@@ -21,13 +21,15 @@ class BilibiliReaderTest {
         assertEquals(1, BilibiliReader.partOf("https://www.bilibili.com/video/BV13x41117TL"))
     }
 
-    private fun stream(id: Int, w: Int, h: Int, codecs: String, bw: Long) =
-        """{"id":$id,"width":$w,"height":$h,"codecs":"$codecs","bandwidth":$bw,"baseUrl":"https://cdn/$id-$codecs.m4s"}"""
+    private fun stream(id: Int, w: Int, h: Int, codecs: String, bw: Long) = """{"id":$id,"width":$w,"height":$h,"codecs":"$codecs","bandwidth":$bw,"baseUrl":"https://cdn/$id-$codecs.m4s"}"""
 
-    private val play = JSONObject("""{"dash":{"video":[
+    private val play =
+        JSONObject(
+            """{"dash":{"video":[
         ${stream(32, 852, 480, "avc1.64001F", 789485)}, ${stream(32, 852, 480, "av01.0.00M.10", 190733)},
         ${stream(16, 640, 360, "avc1.64001E", 352759)}, ${stream(80, 1920, 1080, "hev1.1.6.L150", 1500000)}],
-        "audio":[${stream(30216, 0, 0, "mp4a.40.2", 67155)}, ${stream(30280, 0, 0, "mp4a.40.2", 190926)}]}}""")
+        "audio":[${stream(30216, 0, 0, "mp4a.40.2", 67155)}, ${stream(30280, 0, 0, "mp4a.40.2", 190926)}]}}""",
+        )
 
     @Test
     fun oneChoicePerResolutionWithTheBestAudio() {

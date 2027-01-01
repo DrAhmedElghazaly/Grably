@@ -60,7 +60,10 @@ internal class StreamingMp4Writer(
 
     /** Writes what's still buffered, patches the mdat size and appends moov. */
     fun finish() {
-        tracks.forEach { writeChunk(it); it.endSamples() }
+        tracks.forEach {
+            writeChunk(it)
+            it.endSamples()
+        }
         out.flush()
         fileStream.channel.write(ByteBuffer.allocate(8).putLong(0, position - mdatStart), mdatStart + 8)
         Mp4Moov.write(out, tracks.map { it.mp4 })
@@ -90,7 +93,8 @@ internal class StreamingMp4Writer(
     private class TrackState(id: Int, val format: Format, rotation: Int, private val clipDurationUs: Long) {
         private val isVideo = MimeTypes.isVideo(format.sampleMimeType)
         val mp4 = Mp4Track(
-            id, isVideo,
+            id,
+            isVideo,
             timescale = if (isVideo) VIDEO_TIMESCALE else format.sampleRate.takeIf { it > 0 } ?: 48_000,
             stsd = GrablyMp4Boxes.stsd(format, isVideo),
             width = if (isVideo) format.width.coerceAtLeast(0) else 0,
@@ -134,7 +138,9 @@ internal class StreamingMp4Writer(
                     // Frames before the cut's start (back to the keyframe) are decoded but not shown.
                     if (firstDts < 0) mp4.mediaStartVu = -firstDts else mp4.startUs = mp4.vuToUs(firstDts)
                     mp4.maxDurationUs = (clipDurationUs - mp4.startUs).coerceAtLeast(0)
-                } else mp4.startUs = mp4.vuToUs(firstDts)
+                } else {
+                    mp4.startUs = mp4.vuToUs(firstDts)
+                }
             }
             mp4.end()
         }
@@ -142,7 +148,9 @@ internal class StreamingMp4Writer(
         private fun emit() {
             val pts = windowPts.removeFirst()
             val dts = maxOf(sorted.poll()!!, lastDts)
-            if (firstDts == Long.MIN_VALUE) firstDts = dts else {
+            if (firstDts == Long.MIN_VALUE) {
+                firstDts = dts
+            } else {
                 lastDelta = (dts - lastDts).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 mp4.duration(lastDelta)
             }

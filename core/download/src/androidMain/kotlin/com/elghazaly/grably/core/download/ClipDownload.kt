@@ -40,7 +40,13 @@ internal class ClipDownload(
 ) {
     /** Writes the clip of [videoUrl] (+ [audioUrl] when separate) to [out] (.mp4, or .m4a for audio only). */
     suspend fun run(
-        videoUrl: String, audioUrl: String?, audioOnly: Boolean, out: File, videoBytes: AtomicLong, audioBytes: AtomicLong, onBytes: (Int) -> Unit,
+        videoUrl: String,
+        audioUrl: String?,
+        audioOnly: Boolean,
+        out: File,
+        videoBytes: AtomicLong,
+        audioBytes: AtomicLong,
+        onBytes: (Int) -> Unit,
     ) {
         val sources = buildList {
             add(videoUrl to videoBytes)
@@ -56,9 +62,11 @@ internal class ClipDownload(
                     }
                     r?.let { readers += it }
                 }
-            } else for ((url, counter) in sources) {
-                val type = if (url == videoUrl) C.TRACK_TYPE_VIDEO else C.TRACK_TYPE_AUDIO
-                readers += ClipTrackReader(HttpRangeReader(url, counter, onBytes), type)
+            } else {
+                for ((url, counter) in sources) {
+                    val type = if (url == videoUrl) C.TRACK_TYPE_VIDEO else C.TRACK_TYPE_AUDIO
+                    readers += ClipTrackReader(HttpRangeReader(url, counter, onBytes), type)
+                }
             }
             if (readers.isEmpty()) throw IOException("No playable tracks")
             val mimes = readers.map { it.format.sampleMimeType.orEmpty() }
@@ -75,7 +83,10 @@ internal class ClipDownload(
                     var bestTime = Long.MAX_VALUE
                     for (i in readers.indices) {
                         val t = readers[i].nextTime() ?: continue
-                        if (t < bestTime) { best = i; bestTime = t }
+                        if (t < bestTime) {
+                            best = i
+                            bestTime = t
+                        }
                     }
                     if (best < 0) break
                     val s = readers[best].take()
@@ -99,6 +110,7 @@ internal class ClipDownload(
         private var input: ExtractorInput
         private val position = PositionHolder()
         private val queue = ArrayDeque<Sample>()
+
         /** Video read before the start: kept from the latest keyframe, dropped once a newer keyframe still comes before it. */
         private val preroll = ArrayList<Sample>()
         private var started = false
@@ -122,8 +134,12 @@ internal class ClipDownload(
                         val keep = type == trackType && collector == null
                         return Collector(keep).also { if (keep) collector = it }
                     }
-                    override fun endTracks() { tracksKnown = true }
-                    override fun seekMap(seekMap: SeekMap) { this@ClipTrackReader.seekMap = seekMap }
+                    override fun endTracks() {
+                        tracksKnown = true
+                    }
+                    override fun seekMap(seekMap: SeekMap) {
+                        this@ClipTrackReader.seekMap = seekMap
+                    }
                 })
                 // The track's format and the stream's index come from its header.
                 // (Stops as soon as the file's tracks are known not to include this one: never reads the whole stream.)
@@ -166,7 +182,12 @@ internal class ClipDownload(
         fun nextTime(): Long? {
             while (!finished) {
                 if (started && preroll.isNotEmpty()) return preroll.first().timeUs
-                val s = queue.removeFirstOrNull() ?: if (pump()) continue else { finished = true; break }
+                val s = queue.removeFirstOrNull() ?: if (pump()) {
+                    continue
+                } else {
+                    finished = true
+                    break
+                }
                 accept(s)
             }
             return preroll.firstOrNull()?.timeUs
@@ -179,17 +200,28 @@ internal class ClipDownload(
             if (isVideo) {
                 // Stop at the first keyframe past the end: the frames before it may still be needed to decode the
                 // last frames shown (the edit list hides everything after the end).
-                if (s.keyFrame && s.timeUs >= endUs) { finished = true; return }
-                if (s.timeUs > endUs + MAX_TAIL_US) { finished = true; return }
+                if (s.keyFrame && s.timeUs >= endUs) {
+                    finished = true
+                    return
+                }
+                if (s.timeUs > endUs + MAX_TAIL_US) {
+                    finished = true
+                    return
+                }
                 if (!started) {
                     if (s.keyFrame && s.timeUs <= startUs) preroll.clear()
                     // Nothing decodable before the first keyframe.
                     if (preroll.isEmpty() && !s.keyFrame) return
                     preroll += s
                     if (s.timeUs >= startUs) started = true
-                } else preroll += s
+                } else {
+                    preroll += s
+                }
             } else {
-                if (s.timeUs >= endUs) { finished = true; return }
+                if (s.timeUs >= endUs) {
+                    finished = true
+                    return
+                }
                 // Audio frames are all independent: the clip's sound starts at (just before) its start.
                 if (s.timeUs < startUs - AUDIO_LEAD_US) return
                 started = true
@@ -209,21 +241,33 @@ internal class ClipDownload(
             private var len = 0
             private val scratch by lazy { ByteArray(64 * 1024) }
 
-            override fun format(format: Format) { fmt = format }
+            override fun format(format: Format) {
+                fmt = format
+            }
 
             private fun ensure(extra: Int) {
                 if (len + extra > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, len + extra))
             }
 
             override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, sampleDataPart: Int): Int {
-                val n = if (keep) { ensure(length); input.read(buf, len, length) } else input.read(scratch, 0, minOf(length, scratch.size))
-                if (n == C.RESULT_END_OF_INPUT) { if (allowEndOfInput) return n else throw EOFException() }
+                val n = if (keep) {
+                    ensure(length)
+                    input.read(buf, len, length)
+                } else {
+                    input.read(scratch, 0, minOf(length, scratch.size))
+                }
+                if (n == C.RESULT_END_OF_INPUT) {
+                    if (allowEndOfInput) return n else throw EOFException()
+                }
                 if (keep) len += n
                 return n
             }
 
             override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
-                if (!keep) { data.skipBytes(length); return }
+                if (!keep) {
+                    data.skipBytes(length)
+                    return
+                }
                 ensure(length)
                 data.readBytes(buf, len, length)
                 len += length
@@ -248,14 +292,17 @@ internal class ClipDownload(
         private val url: String,
         private val counter: AtomicLong,
         private val onBytes: (Int) -> Unit,
-    ) : DataReader, Closeable {
+    ) : DataReader,
+        Closeable {
         var length: Long = C.LENGTH_UNSET.toLong()
             private set
         private var buf = ByteArray(0)
         private var bufStart = 0L
         private var at = 0L
 
-        fun seek(to: Long) { at = to }
+        fun seek(to: Long) {
+            at = to
+        }
 
         override fun read(target: ByteArray, offset: Int, length: Int): Int {
             if (length == 0) return 0
@@ -289,13 +336,17 @@ internal class ClipDownload(
             }
         }
 
-        override fun close() { buf = ByteArray(0) }
+        override fun close() {
+            buf = ByteArray(0)
+        }
     }
 
     private companion object {
         const val CHUNK = 2L shl 20
+
         /** Audio frames that start up to this long before the clip are kept (one frame overlaps the start). */
         const val AUDIO_LEAD_US = 50_000L
+
         /** A keyframe after the end never came: stop anyway (very long GOP). */
         const val MAX_TAIL_US = 15_000_000L
     }

@@ -52,7 +52,10 @@ internal object Mp3Encoder {
             } ?: throw IOException("No audio track")
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
-            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply { configure(format, null, null, 0); start() }
+            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply {
+                configure(format, null, null, 0)
+                start()
+            }
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var float = false
@@ -85,7 +88,10 @@ internal object Mp3Encoder {
                         o >= 0 -> {
                             if (info.size > 0) {
                                 val session = lame ?: LameSession(channels, rate, kbps).also { lame = it }
-                                val pcm = codec.getOutputBuffer(o)!!.apply { position(info.offset); limit(info.offset + info.size) }
+                                val pcm = codec.getOutputBuffer(o)!!.apply {
+                                    position(info.offset)
+                                    limit(info.offset + info.size)
+                                }
                                     .order(ByteOrder.nativeOrder())
                                 out.write(session.encode(pcm, channels, float))
                             }
@@ -110,6 +116,7 @@ internal object Mp3Encoder {
     private class LameSession(channels: Int, sampleRate: Int, kbps: Int) {
         private val lame = Lame()
         private val gfp: LameGlobalFlags
+
         /** Interleaved PCM keeps the decoder's channel count; LAME gets at most two. */
         private val outChannels = channels.coerceIn(1, 2)
         private var left = IntArray(0)
@@ -117,9 +124,21 @@ internal object Mp3Encoder {
         private var buffer = ByteArray(0)
 
         init {
-            val ga = GainAnalysis(); val bs = BitStream(); val p = Presets(); val qupvt = QuantizePVT(); val qu = Quantize()
-            val vbr = VBRTag(); val ver = Version(); val id3 = ID3Tag(); val rv = Reservoir(); val tak = Takehiro()
-            val parse = Parse(); val mpg = MPGLib(); val intf = Interface(); val common = Common(); val gaud = GetAudio()
+            val ga = GainAnalysis()
+            val bs = BitStream()
+            val p = Presets()
+            val qupvt = QuantizePVT()
+            val qu = Quantize()
+            val vbr = VBRTag()
+            val ver = Version()
+            val id3 = ID3Tag()
+            val rv = Reservoir()
+            val tak = Takehiro()
+            val parse = Parse()
+            val mpg = MPGLib()
+            val intf = Interface()
+            val common = Common()
+            val gaud = GetAudio()
             lame.setModules(ga, bs, p, qupvt, qu, vbr, ver, id3, mpg)
             bs.setModules(ga, mpg, ver, vbr)
             id3.setModules(bs, ver)
@@ -154,7 +173,10 @@ internal object Mp3Encoder {
             val floats = if (float) pcm.asFloatBuffer() else null
             fun sample(i: Int): Int = if (floats != null) (floats.get(i).coerceIn(-1f, 1f) * Int.MAX_VALUE).toInt() else shorts!!.get(i).toInt() shl 16
             val frames = (shorts?.remaining() ?: floats!!.remaining()) / channels
-            if (left.size < frames) { left = IntArray(frames); right = IntArray(frames) }
+            if (left.size < frames) {
+                left = IntArray(frames)
+                right = IntArray(frames)
+            }
             for (f in 0 until frames) {
                 val l = sample(f * channels)
                 left[f] = l

@@ -82,13 +82,17 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
 val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE downloads ADD COLUMN slideImages TEXT")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `bulk_jobs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `folder` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `bulk_jobs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `folder` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+        )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `bulk_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `jobId` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
                 "`link` TEXT NOT NULL, `title` TEXT, `status` TEXT NOT NULL, `message` TEXT, `downloadId` INTEGER NOT NULL)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_bulk_items_jobId` ON `bulk_items` (`jobId`)")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `local_playlists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `isMusic` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `local_playlists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `isMusic` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
+        )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `local_playlist_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `playlistId` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
                 "`url` TEXT NOT NULL, `title` TEXT NOT NULL, `thumbnail` TEXT, `uploader` TEXT, `durationSec` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL)",
@@ -114,7 +118,6 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
         db.execSQL("ALTER TABLE downloads ADD COLUMN wifiOnly INTEGER NOT NULL DEFAULT 0")
     }
 }
-
 
 /** v11: subtitle languages picked in the download sheet. */
 val MIGRATION_10_11 = object : Migration(10, 11) {

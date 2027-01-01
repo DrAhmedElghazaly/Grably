@@ -6,8 +6,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BatchPickTest {
-    private fun v(h: Int) = DownloadOption(id = "v$h", kind = FormatKind.VIDEO, title = "${h}p", info = "MP4", ext = "mp4", mimeType = "video/mp4", url = "u$h", height = h)
-    private fun a(ext: String, kbps: Int) = DownloadOption(id = "a$ext$kbps", kind = FormatKind.AUDIO, title = ext, info = "", ext = ext, mimeType = "audio/mp4", url = "a$ext$kbps", bitrate = kbps)
+    private fun v(h: Int) = DownloadOption(
+        id = "v$h",
+        kind = FormatKind.VIDEO,
+        title = "${h}p",
+        info = "MP4",
+        ext = "mp4",
+        mimeType = "video/mp4",
+        url = "u$h",
+        height = h,
+    )
+    private fun a(ext: String, kbps: Int) = DownloadOption(
+        id = "a$ext$kbps",
+        kind = FormatKind.AUDIO,
+        title = ext,
+        info = "",
+        ext = ext,
+        mimeType = "audio/mp4",
+        url = "a$ext$kbps",
+        bitrate = kbps,
+    )
     private val options = listOf(a("webm", 160), a("m4a", 128), a("m4a", 48), v(144), v(360), v(720), v(1080))
 
     @Test

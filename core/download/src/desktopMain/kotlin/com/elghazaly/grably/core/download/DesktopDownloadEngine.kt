@@ -3,16 +3,15 @@ package com.elghazaly.grably.core.download
 import com.elghazaly.grably.core.common.Branding
 import com.elghazaly.grably.core.common.DesktopDirs
 import com.elghazaly.grably.core.common.DownloadErrors
+import com.elghazaly.grably.core.common.GrablyLog
 import com.elghazaly.grably.core.common.MediaProbe
 import com.elghazaly.grably.core.common.PartFiles
-import com.elghazaly.grably.core.common.GrablyLog
 import com.elghazaly.grably.core.common.Tools
 import com.elghazaly.grably.core.common.Urls
 import com.elghazaly.grably.core.data.MediaRepository
 import com.elghazaly.grably.core.data.SettingsRepository
 import com.elghazaly.grably.core.database.DownloadDao
 import com.elghazaly.grably.core.database.DownloadEntity
-import com.elghazaly.grably.core.database.asModel
 import com.elghazaly.grably.core.extractor.UniversalExtractor
 import com.elghazaly.grably.core.model.ContentType
 import com.elghazaly.grably.core.model.DownloadLater
@@ -108,7 +107,8 @@ internal class DesktopDownloadEngine(
         var file = File(dir, Branding.fileName("$base$suffix") + ".${request.ext}")
         var n = 1
         while (file.exists() || dao.countWithPath(file.absolutePath) > 0) {
-            file = File(dir, Branding.fileName("$base$suffix ($n)") + ".${request.ext}"); n++
+            file = File(dir, Branding.fileName("$base$suffix ($n)") + ".${request.ext}")
+            n++
         }
         val headers = request.headers.takeIf { it.isNotEmpty() }?.let { h -> JsonObject(h.mapValues { JsonPrimitive(it.value) }).toString() }
         val id = dao.insert(
@@ -122,7 +122,11 @@ internal class DesktopDownloadEngine(
                 createdAt = System.currentTimeMillis(), completedAt = 0, inVault = false, deletedAt = 0, lastPlayedPositionMs = 0,
                 headers = headers, protocol = request.protocol, extractAudio = request.extractAudio,
                 clipStartMs = request.clipStartMs, clipEndMs = request.clipEndMs,
-                slideImages = request.images.takeIf { it.isNotEmpty() }?.let { l -> kotlinx.serialization.json.JsonArray(l.map { JsonPrimitive(it) }).toString() },
+                slideImages = request.images.takeIf { it.isNotEmpty() }?.let { l ->
+                    kotlinx.serialization.json.JsonArray(
+                        l.map { JsonPrimitive(it) },
+                    ).toString()
+                },
                 startAfter = request.startAfter, wifiOnly = request.wifiOnly,
                 subtitleLanguages = request.subtitleLanguages.takeIf { it.isNotEmpty() }?.joinToString(","),
             ),
@@ -265,7 +269,8 @@ internal class DesktopDownloadEngine(
             }
             val v = async { fetchWithRefresh(e.id, false, videoPart, video, refreshLock) { totals[0] = it } }
             val a = if (e.audioUrl != null) async { fetchWithRefresh(e.id, true, audioPart, audio, refreshLock) { totals[1] = it } } else null
-            v.await(); a?.await()
+            v.await()
+            a?.await()
             ticker.cancel()
             dao.updateTransfer(e.id, video.get(), audio.get(), totals[0], totals[1])
         }
@@ -291,15 +296,19 @@ internal class DesktopDownloadEngine(
                         dao.update(fresh)
                     }
                 }
-                part.delete(); ChunkState.stateFile(part).delete()
+                part.delete()
+                ChunkState.stateFile(part).delete()
             }
         }
     }
 
     private suspend fun refreshUrls(e: DownloadEntity): DownloadEntity? {
         val page = e.pageUrl ?: return null
-        val options = if (media.canExtract(page)) runCatching { media.details(page, forceRefresh = true).options }.getOrNull()
-        else universal?.takeIf { it.isReady }?.let { u -> runCatching { u.extract(page, headersOf(e)) }.getOrNull()?.options }
+        val options = if (media.canExtract(page)) {
+            runCatching { media.details(page, forceRefresh = true).options }.getOrNull()
+        } else {
+            universal?.takeIf { it.isReady }?.let { u -> runCatching { u.extract(page, headersOf(e)) }.getOrNull()?.options }
+        }
         options ?: return null
         val height = e.quality?.substringBefore('p')?.trim()?.toIntOrNull()
         val sameKind = when {
@@ -422,7 +431,10 @@ internal class DesktopDownloadEngine(
         val out = File(partBase(e.id) + ".hls.mp4")
         val args = buildList {
             addAll(inputArgs(e.url, headersOf(e)))
-            e.audioUrl?.let { addAll(inputArgs(it, headersOf(e))); addAll(listOf("-map", "0:v:0?", "-map", "1:a:0?")) }
+            e.audioUrl?.let {
+                addAll(inputArgs(it, headersOf(e)))
+                addAll(listOf("-map", "0:v:0?", "-map", "1:a:0?"))
+            }
             addAll(listOf("-c", "copy", "-bsf:a", "aac_adtstoasc", out.path))
         }
         ffmpeg(args, e.durationSec.toDouble(), e.id)
@@ -436,8 +448,13 @@ internal class DesktopDownloadEngine(
         val from = "%.3f".format(java.util.Locale.US, e.clipStartMs / 1000.0)
         val to = "%.3f".format(java.util.Locale.US, e.clipEndMs / 1000.0)
         val args = buildList {
-            addAll(listOf("-ss", from, "-to", to)); addAll(inputArgs(e.url, headersOf(e)))
-            e.audioUrl?.let { addAll(listOf("-ss", from, "-to", to)); addAll(inputArgs(it, headersOf(e))); addAll(listOf("-map", "0:v:0?", "-map", "1:a:0?")) }
+            addAll(listOf("-ss", from, "-to", to))
+            addAll(inputArgs(e.url, headersOf(e)))
+            e.audioUrl?.let {
+                addAll(listOf("-ss", from, "-to", to))
+                addAll(inputArgs(it, headersOf(e)))
+                addAll(listOf("-map", "0:v:0?", "-map", "1:a:0?"))
+            }
             addAll(listOf("-c", "copy", "-avoid_negative_ts", "make_zero", out.path))
         }
         ffmpeg(args, (e.clipEndMs - e.clipStartMs) / 1000.0, e.id)
@@ -446,16 +463,23 @@ internal class DesktopDownloadEngine(
 
     private fun inputArgs(url: String, headers: Map<String, String>): List<String> = buildList {
         val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value ?: USER_AGENT
-        add("-user_agent"); add(ua)
+        add("-user_agent")
+        add(ua)
         val other = headers.filterKeys { !it.equals("User-Agent", true) }
-        if (other.isNotEmpty()) { add("-headers"); add(other.entries.joinToString("") { "${it.key}: ${it.value}\r\n" }) }
-        add("-i"); add(url)
+        if (other.isNotEmpty()) {
+            add("-headers")
+            add(other.entries.joinToString("") { "${it.key}: ${it.value}\r\n" })
+        }
+        add("-i")
+        add(url)
     }
 
     /** Turns the downloaded part(s) into the file the user chose: merged, converted or as it is. */
     private suspend fun finish(e: DownloadEntity, work: File, target: File): File {
         val ext = target.extension.lowercase()
-        val audioPart = File(partBase(e.id) + ".audio.part").takeIf { e.audioUrl != null && e.protocol == StreamProtocol.HTTP && e.clipEndMs <= e.clipStartMs && it.exists() }
+        val audioPart = File(partBase(e.id) + ".audio.part").takeIf {
+            e.audioUrl != null && e.protocol == StreamProtocol.HTTP && e.clipEndMs <= e.clipStartMs && it.exists()
+        }
         val out = File(partBase(e.id) + ".out.$ext")
         out.delete()
         val meta = listOf("-metadata", "title=${e.title}", "-metadata", "comment=${Branding.DESCRIPTION}", "-metadata", "encoder=${Branding.ENCODER}")
@@ -478,7 +502,11 @@ internal class DesktopDownloadEngine(
                 val needsH264 = ext == "mp4" && vCodec != null && vCodec != "h264"
                 if (needsH264) {
                     // Transcode AV1/VP9/HEVC video to universal H.264 so Windows Media Player plays video + audio everywhere.
-                    ffmpeg(base + listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out.path), e.durationSec.toDouble(), e.id)
+                    ffmpeg(
+                        base + listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out.path),
+                        e.durationSec.toDouble(),
+                        e.id,
+                    )
                 } else {
                     val ok = runCatching { ffmpeg(base + listOf("-c", "copy", out.path)) }.isSuccess
                     if (!ok) ffmpeg(base + listOf("-c:v", "copy", "-c:a", if (ext == "webm") "libopus" else "aac", "-b:a", "192k", out.path))
@@ -489,8 +517,15 @@ internal class DesktopDownloadEngine(
                 val vCodec = if (ext == "mp4") MediaProbe.videoCodec(work.path) else null
                 if (ext == "mp4" && vCodec != null && vCodec != "h264") {
                     if (runCatching {
-                        ffmpeg(listOf("-i", work.path, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k") + meta + out.path, e.durationSec.toDouble(), e.id)
-                    }.isFailure) return work
+                            ffmpeg(
+                                listOf("-i", work.path, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k") + meta + out.path,
+                                e.durationSec.toDouble(),
+                                e.id,
+                            )
+                        }.isFailure
+                    ) {
+                        return work
+                    }
                 } else {
                     if (runCatching { ffmpeg(listOf("-i", work.path, "-map", "0", "-c", "copy") + meta + out.path) }.isFailure) return work
                 }
@@ -521,11 +556,13 @@ internal class DesktopDownloadEngine(
                 all.filter { it.language == lang }.minByOrNull { it.autoGenerated }
                     ?: all.filter { it.language.substringBefore('-') == lang.substringBefore('-') }.minByOrNull { it.autoGenerated }
             }
-            for (track in tracks) runCatching {
-                val vtt = http.newCall(Request.Builder().url(track.url).build()).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
-                    ?: return@runCatching
-                val srt = SubtitleFiles.vttToSrt(vtt).takeIf { it.isNotBlank() } ?: return@runCatching
-                File(video.parentFile, SubtitleFiles.nameFor(video.name, track.language)).writeText(srt)
+            for (track in tracks) {
+                runCatching {
+                    val vtt = http.newCall(Request.Builder().url(track.url).build()).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
+                        ?: return@runCatching
+                    val srt = SubtitleFiles.vttToSrt(vtt).takeIf { it.isNotBlank() } ?: return@runCatching
+                    File(video.parentFile, SubtitleFiles.nameFor(video.name, track.language)).writeText(srt)
+                }
             }
         }.onFailure { GrablyLog.w(TAG, "Captions not saved", it) }
     }

@@ -48,9 +48,14 @@ object HlsParser {
                 line.startsWith("#EXT-X-STREAM-INF:") -> pending = attrs(line.substringAfter(':'))
                 line.startsWith("#EXT-X-MEDIA:") -> {
                     val a = attrs(line.substringAfter(':'))
-                    if (a["TYPE"] == "AUDIO" && a["URI"] != null) audios += HlsPlaylist.Rendition(
-                        resolve(base, a.getValue("URI")), a["GROUP-ID"].orEmpty(), a["NAME"], a["DEFAULT"] == "YES",
-                    )
+                    if (a["TYPE"] == "AUDIO" && a["URI"] != null) {
+                        audios += HlsPlaylist.Rendition(
+                            resolve(base, a.getValue("URI")),
+                            a["GROUP-ID"].orEmpty(),
+                            a["NAME"],
+                            a["DEFAULT"] == "YES",
+                        )
+                    }
                 }
                 !line.startsWith("#") && pending != null -> {
                     val a = pending
@@ -82,7 +87,10 @@ object HlsParser {
         var endList = false
         for (line in lines) {
             when {
-                line.startsWith("#EXT-X-MEDIA-SEQUENCE:") -> { mediaSequence = line.substringAfter(':').toLongOrNull() ?: 0; sequence = mediaSequence }
+                line.startsWith("#EXT-X-MEDIA-SEQUENCE:") -> {
+                    mediaSequence = line.substringAfter(':').toLongOrNull() ?: 0
+                    sequence = mediaSequence
+                }
                 line.startsWith("#EXTINF:") -> duration = line.substringAfter(':').substringBefore(',').toDoubleOrNull() ?: 0.0
                 line.startsWith("#EXT-X-KEY:") -> {
                     val a = attrs(line.substringAfter(':'))

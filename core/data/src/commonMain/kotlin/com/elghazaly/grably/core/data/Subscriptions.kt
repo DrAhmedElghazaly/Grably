@@ -40,7 +40,16 @@ internal class SubscriptionRepositoryImpl(private val dao: SubscriptionDao, priv
         val name = channel.title.ifBlank { channel.uploader }
         // Followed before through its other link: that entry gives way to this one.
         dao.all().filter { it.url != url && it.asModel().key == keyOf(name) }.forEach { dao.delete(it.url) }
-        dao.upsert(SubscriptionEntity(url, channel.title.ifBlank { channel.uploader }, channel.thumbnail ?: channel.uploaderAvatar, System.currentTimeMillis()))
+        dao.upsert(
+            SubscriptionEntity(
+                url,
+                channel.title.ifBlank {
+                    channel.uploader
+                },
+                channel.thumbnail ?: channel.uploaderAvatar,
+                System.currentTimeMillis(),
+            ),
+        )
     }
 
     override suspend fun unsubscribe(url: String) {
@@ -53,10 +62,15 @@ internal class SubscriptionRepositoryImpl(private val dao: SubscriptionDao, priv
     private fun keyOf(name: String) = name.trim().lowercase()
     private val Subscription.key get() = keyOf(name)
 
-    private suspend fun uploads(s: Subscription, count: Int): List<MediaItem> =
-        media.channelTab(s.url, ChannelTab.VIDEOS).items
-            .filter { it.kind == ItemKind.VIDEO && !it.isShort && !it.isLive }.take(count)
-            .map { it.copy(uploader = it.uploader.ifBlank { s.name }, uploaderUrl = it.uploaderUrl ?: s.url, uploaderAvatar = it.uploaderAvatar ?: s.avatar) }
+    private suspend fun uploads(s: Subscription, count: Int): List<MediaItem> = media.channelTab(s.url, ChannelTab.VIDEOS).items
+        .filter { it.kind == ItemKind.VIDEO && !it.isShort && !it.isLive }.take(count)
+        .map {
+            it.copy(
+                uploader = it.uploader.ifBlank { s.name },
+                uploaderUrl = it.uploaderUrl ?: s.url,
+                uploaderAvatar = it.uploaderAvatar ?: s.avatar,
+            )
+        }
 
     override suspend fun feed(perChannel: Int): List<MediaItem> = coroutineScope {
         // A few channels at a time: quick, without a burst of requests.
@@ -85,7 +99,8 @@ internal class SubscriptionRepositoryImpl(private val dao: SubscriptionDao, priv
 
     companion object {
         /** All channels' uploads merged, newest first; ones without a date keep their channel's order at the end. */
-        fun newestFirst(lists: List<List<MediaItem>>): List<MediaItem> =
-            lists.flatten().distinctBy { it.url }.sortedWith(compareByDescending<MediaItem> { it.publishedAt > 0 }.thenByDescending { it.publishedAt })
+        fun newestFirst(lists: List<List<MediaItem>>): List<MediaItem> = lists.flatten().distinctBy { it.url }.sortedWith(
+            compareByDescending<MediaItem> { it.publishedAt > 0 }.thenByDescending { it.publishedAt },
+        )
     }
 }

@@ -11,8 +11,8 @@ import com.elghazaly.grably.core.database.SiteEntity
 import com.elghazaly.grably.core.database.asModel
 import com.elghazaly.grably.core.datastore.SettingsDataSource
 import com.elghazaly.grably.core.model.AppSettings
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
 internal class SettingsRepositoryImpl(private val source: SettingsDataSource) : SettingsRepository {
@@ -31,16 +31,21 @@ internal class BrowserRepositoryImpl(
 ) : BrowserRepository {
     override val sites = siteDao.observe()
         .onStart {
-            if (siteDao.count() == 0) siteDao.insertAll(DEFAULT_SITES)
             // Lists from before the built-in YouTube: add it on top and name the website "YouTube Web" (once; a
             // user who deletes either later keeps it deleted).
-            else if (siteDao.countUrlOrName(YOUTUBE_URL, YOUTUBE_WEB) == 0) {
+            if (siteDao.count() == 0) {
+                siteDao.insertAll(DEFAULT_SITES)
+            } else if (siteDao.countUrlOrName(YOUTUBE_URL, YOUTUBE_WEB) == 0) {
                 siteDao.renameBuiltIn(YOUTUBE_WEB_URL, YOUTUBE_WEB)
                 siteDao.insert(DEFAULT_SITES.first { it.url == YOUTUBE_URL })
             }
             // Sites added to the defaults later appear once in lists made before them (not again if deleted).
             if (!flags.isSet("site_bilibili")) {
-                if (siteDao.countUrlOrName(BILIBILI_URL, "Bilibili") == 0 && siteDao.count() > 0) siteDao.insert(DEFAULT_SITES.first { it.url == BILIBILI_URL })
+                if (siteDao.countUrlOrName(BILIBILI_URL, "Bilibili") == 0 && siteDao.count() > 0) {
+                    siteDao.insert(
+                        DEFAULT_SITES.first { it.url == BILIBILI_URL },
+                    )
+                }
                 flags.set("site_bilibili")
             }
         }
@@ -65,18 +70,21 @@ internal class BrowserRepositoryImpl(
     override suspend fun clearHistory() = historyDao.clear()
 
     override suspend fun toggleBookmark(title: String, url: String) {
-        val saved = bookmarks_contains(url)
-        if (saved) bookmarkDao.deleteUrl(url)
-        else bookmarkDao.insert(BookmarkEntity(title = title.ifBlank { url }, url = url, createdAt = System.currentTimeMillis()))
+        val saved = bookmarksContains(url)
+        if (saved) {
+            bookmarkDao.deleteUrl(url)
+        } else {
+            bookmarkDao.insert(BookmarkEntity(title = title.ifBlank { url }, url = url, createdAt = System.currentTimeMillis()))
+        }
     }
 
-    private suspend fun bookmarks_contains(url: String): Boolean =
-        bookmarkDao.observeIsSaved(url).first()
+    private suspend fun bookmarksContains(url: String): Boolean = bookmarkDao.observeIsSaved(url).first()
 
     override suspend fun removeBookmark(url: String) = bookmarkDao.deleteUrl(url)
 
     companion object {
         const val STATUS_SAVER_URL = "grably://status-saver"
+
         /** The app's own YouTube (the YouTube tab), recommended over the website. */
         const val YOUTUBE_URL = com.elghazaly.grably.core.model.BUILT_IN_YOUTUBE_URL
         private const val YOUTUBE_WEB_URL = "https://m.youtube.com/"

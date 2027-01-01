@@ -1,6 +1,7 @@
 package com.elghazaly.grably.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,8 +34,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.elghazaly.grably.core.designsystem.PillButton
-import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
 import com.elghazaly.grably.core.designsystem.flatPlaceholder
+import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
 import com.elghazaly.grably.core.designsystem.strings
 
 @Composable
@@ -62,10 +62,15 @@ fun MessageBox(icon: ImageVector, title: String, message: String, modifier: Modi
             Icon(icon, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 18.dp), textAlign = TextAlign.Center)
-        if (message.isNotBlank()) Text(
-            message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
-        )
+        if (message.isNotBlank()) {
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
         if (action != null) PillButton(action.first, action.second, Modifier.padding(top = 20.dp), icon = GrablyIcons.Refresh)
     }
 }

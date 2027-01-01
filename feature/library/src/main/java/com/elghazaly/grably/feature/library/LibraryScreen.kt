@@ -1,7 +1,5 @@
 package com.elghazaly.grably.feature.library
 
-import com.elghazaly.grably.core.ui.readableWidth
-import com.elghazaly.grably.core.designsystem.LocalBottomBarHeight
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -59,24 +57,26 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.elghazaly.grably.core.common.Format
-import com.elghazaly.grably.core.designsystem.IconTile
 import com.elghazaly.grably.core.designsystem.GrablyChip
 import com.elghazaly.grably.core.designsystem.GrablyColors
 import com.elghazaly.grably.core.designsystem.GrablyIconButton
+import com.elghazaly.grably.core.designsystem.IconTile
+import com.elghazaly.grably.core.designsystem.LocalBottomBarHeight
+import com.elghazaly.grably.core.designsystem.Strings
 import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
 import com.elghazaly.grably.core.designsystem.pressable
 import com.elghazaly.grably.core.designsystem.strings
-import com.elghazaly.grably.core.designsystem.Strings
+import com.elghazaly.grably.core.downloadsheet.BulkDownloader
+import com.elghazaly.grably.core.downloadsheet.BulkStatus
 import com.elghazaly.grably.core.model.ContentType
 import com.elghazaly.grably.core.model.DownloadStatus
 import com.elghazaly.grably.core.model.DownloadTask
 import com.elghazaly.grably.core.ui.ConfirmDialog
 import com.elghazaly.grably.core.ui.EmptyBox
 import com.elghazaly.grably.core.ui.TextInputDialog
-import org.koin.compose.viewmodel.koinViewModel
+import com.elghazaly.grably.core.ui.readableWidth
 import org.koin.compose.koinInject
-import com.elghazaly.grably.core.downloadsheet.BulkDownloader
-import com.elghazaly.grably.core.downloadsheet.BulkStatus
+import org.koin.compose.viewmodel.koinViewModel
 import java.io.File
 
 @Composable
@@ -108,15 +108,27 @@ fun LibraryScreen(onOpenDownloading: () -> Unit, modifier: Modifier = Modifier) 
     ) { scan() }
 
     // Files deleted by another app while Grably was away drop out of the list.
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.recheckFiles(); onPauseOrDispose { } }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        vm.recheckFiles()
+        onPauseOrDispose { }
+    }
 
-    BackHandler(selection != null || searching) { selection = null; searching = false; vm.query.value = "" }
+    BackHandler(selection != null || searching) {
+        selection = null
+        searching = false
+        vm.query.value = ""
+    }
 
     Column(modifier.fillMaxSize().statusBarsPadding()) {
         val sel = selection
         AnimatedContent(
-            when { sel != null -> 1; searching -> 2; else -> 0 },
-            transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "header",
+            when {
+                sel != null -> 1
+                searching -> 2
+                else -> 0
+            },
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "header",
         ) { mode ->
             when (mode) {
                 1 -> Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -130,13 +142,22 @@ fun LibraryScreen(onOpenDownloading: () -> Unit, modifier: Modifier = Modifier) 
                 2 -> {
                     val q by vm.query.collectAsStateWithLifecycle()
                     Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GrablyIconButton(GrablyIcons.ArrowBack, str.back, { searching = false; vm.query.value = "" })
+                        GrablyIconButton(GrablyIcons.ArrowBack, str.back, {
+                            searching = false
+                            vm.query.value = ""
+                        })
                         TextField(
-                            q, { vm.query.value = it }, Modifier.weight(1f).padding(end = 8.dp), placeholder = { Text(str.searchDownloads) }, singleLine = true,
+                            q,
+                            { vm.query.value = it },
+                            Modifier.weight(1f).padding(end = 8.dp),
+                            placeholder = { Text(str.searchDownloads) },
+                            singleLine = true,
                             leadingIcon = { Icon(GrablyIcons.Search, null, Modifier.size(20.dp)) },
                             colors = TextFieldDefaults.colors(
-                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ),
                             shape = RoundedCornerShape(50),
                         )
@@ -151,87 +172,128 @@ fun LibraryScreen(onOpenDownloading: () -> Unit, modifier: Modifier = Modifier) 
         }
 
         LazyColumn(Modifier.weight(1f).readableWidth(900.dp), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomBarHeight.current)) {
-            if (ui.active.isNotEmpty() && sel == null && !searching) item {
-                ActiveCard(ui.active.first(), ui.active.size, speeds[ui.active.first().id] ?: 0, onOpenDownloading)
+            if (ui.active.isNotEmpty() && sel == null && !searching) {
+                item {
+                    ActiveCard(ui.active.first(), ui.active.size, speeds[ui.active.first().id] ?: 0, onOpenDownloading)
+                }
             }
-            if (sel == null && !searching) items(bulkActive, key = { "bulk-${it.id}" }) { job ->
-                val done = job.items.count { it.status == BulkStatus.QUEUED || it.status == BulkStatus.SKIPPED }
-                val failed = job.items.count { it.status == BulkStatus.FAILED || it.status == BulkStatus.NOT_FOUND }
-                Column(
-                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
-                        .padding(14.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(str.playlist, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Box(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 3.dp)) {
-                            Text("$done/${job.items.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            if (sel == null && !searching) {
+                items(bulkActive, key = { "bulk-${it.id}" }) { job ->
+                    val done = job.items.count { it.status == BulkStatus.QUEUED || it.status == BulkStatus.SKIPPED }
+                    val failed = job.items.count { it.status == BulkStatus.FAILED || it.status == BulkStatus.NOT_FOUND }
+                    Column(
+                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
+                            .padding(14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(str.playlist, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Box(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                                Text("$done/${job.items.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                        Text(
+                            job.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        FlatProgress(
+                            if (job.items.isEmpty()) 0f else done.toFloat() / job.items.size,
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                (job.items.firstOrNull { it.message != null }?.message ?: str.waiting) + if (failed > 0) " · $failed" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (failed > 0) androidx.compose.material3.TextButton(onClick = { bulkDownloader.retry(job.id) }) { Text(str.retry) }
                         }
                     }
-                    Text(job.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 8.dp))
-                    FlatProgress(if (job.items.isEmpty()) 0f else done.toFloat() / job.items.size,
-                        Modifier.fillMaxWidth().padding(vertical = 8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            (job.items.firstOrNull { it.message != null }?.message ?: str.waiting) + if (failed > 0) " · $failed" else "",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                        if (failed > 0) androidx.compose.material3.TextButton(onClick = { bulkDownloader.retry(job.id) }) { Text(str.retry) }
+                }
+            }
+            if (sel == null) {
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(LibraryFilter.entries) { f ->
+                            GrablyChip(
+                                when (f) {
+                                    LibraryFilter.ALL -> str.all
+                                    LibraryFilter.VIDEO -> str.video
+                                    LibraryFilter.MUSIC -> str.audio
+                                },
+                                ui.filter == f,
+                                { vm.filter.value = f },
+                                icon = when (f) {
+                                    LibraryFilter.ALL -> null
+                                    LibraryFilter.VIDEO -> GrablyIcons.Movie
+                                    LibraryFilter.MUSIC -> GrablyIcons.MusicNote
+                                },
+                            )
+                        }
                     }
                 }
             }
-            if (sel == null) item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(LibraryFilter.entries) { f ->
-                        GrablyChip(
-                            when (f) { LibraryFilter.ALL -> str.all; LibraryFilter.VIDEO -> str.video; LibraryFilter.MUSIC -> str.audio }, ui.filter == f, { vm.filter.value = f },
-                            icon = when (f) {
-                                LibraryFilter.ALL -> null
-                                LibraryFilter.VIDEO -> GrablyIcons.Movie
-                                LibraryFilter.MUSIC -> GrablyIcons.MusicNote
-                            },
+            if (ui.loaded && ui.done.isEmpty()) {
+                item {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyBox(
+                            if (ui.query.isNotBlank()) str.noMatches else str.noDownloadsYet,
+                            if (ui.query.isNotBlank()) str.tryAnotherName else str.noDownloadsSub,
+                            Modifier.fillMaxWidth().padding(top = 48.dp),
+                            GrablyIcons.VideoLibrary,
                         )
+                        if (ui.query.isBlank() && ui.filter == LibraryFilter.ALL) {
+                            com.elghazaly.grably.core.designsystem.PillButton(
+                                str.findMyDownloads,
+                                onClick = {
+                                    if (com.elghazaly.grably.core.common.Permissions.mediaUsable(context)) {
+                                        scan()
+                                    } else {
+                                        mediaLauncher.launch(com.elghazaly.grably.core.common.Permissions.mediaRead)
+                                    }
+                                },
+                                icon = GrablyIcons.Search,
+                                secondary = true,
+                            )
+                        }
                     }
                 }
             }
-            if (ui.loaded && ui.done.isEmpty()) item {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    EmptyBox(
-                        if (ui.query.isNotBlank()) str.noMatches else str.noDownloadsYet,
-                        if (ui.query.isNotBlank()) str.tryAnotherName else str.noDownloadsSub,
-                        Modifier.fillMaxWidth().padding(top = 48.dp), GrablyIcons.VideoLibrary,
-                    )
-                    if (ui.query.isBlank() && ui.filter == LibraryFilter.ALL) com.elghazaly.grably.core.designsystem.PillButton(
-                        str.findMyDownloads, onClick = {
-                            if (com.elghazaly.grably.core.common.Permissions.mediaUsable(context)) scan()
-                            else mediaLauncher.launch(com.elghazaly.grably.core.common.Permissions.mediaRead)
-                        }, icon = GrablyIcons.Search, secondary = true,
+            if (ui.done.isNotEmpty()) {
+                item {
+                    Text(
+                        "${str.files(ui.done.size)} · ${Format.bytes(ui.done.sumOf { it.totalBytes.coerceAtLeast(0) })}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 22.dp, top = 6.dp, bottom = 4.dp),
                     )
                 }
-            }
-            if (ui.done.isNotEmpty()) item {
-                Text(
-                    "${str.files(ui.done.size)} · ${Format.bytes(ui.done.sumOf { it.totalBytes.coerceAtLeast(0) })}",
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 22.dp, top = 6.dp, bottom = 4.dp),
-                )
             }
             items(ui.done, key = { it.id }) { task ->
-                Box(Modifier.animateItem()) { DoneRow(
-                    task,
-                    watched = ui.watched[task.filePath],
-                    selected = sel?.contains(task.id),
-                    onClick = {
-                        if (sel != null) selection = if (task.id in sel) sel - task.id else sel + task.id
-                        else FileActions.openWith(context, task)
-                    },
-                    onLongClick = { if (sel == null) selection = setOf(task.id) },
-                    onMore = { menuFor = task },
-                ) }
+                Box(Modifier.animateItem()) {
+                    DoneRow(
+                        task,
+                        watched = ui.watched[task.filePath],
+                        selected = sel?.contains(task.id),
+                        onClick = {
+                            if (sel != null) {
+                                selection = if (task.id in sel) sel - task.id else sel + task.id
+                            } else {
+                                FileActions.openWith(context, task)
+                            }
+                        },
+                        onLongClick = { if (sel == null) selection = setOf(task.id) },
+                        onMore = { menuFor = task },
+                    )
+                }
             }
         }
     }
@@ -260,7 +322,10 @@ fun LibraryScreen(onOpenDownloading: () -> Unit, modifier: Modifier = Modifier) 
             "${str.delete} ${str.files(ids.size)}؟",
             str.deleteConfirmBody,
             str.delete,
-            onConfirm = { vm.delete(ids); selection = null },
+            onConfirm = {
+                vm.delete(ids)
+                selection = null
+            },
             onDismiss = { confirmDelete = null },
         )
     }
@@ -270,8 +335,11 @@ fun LibraryScreen(onOpenDownloading: () -> Unit, modifier: Modifier = Modifier) 
 @Composable
 fun FlatProgress(progress: Float, modifier: Modifier = Modifier, indeterminate: Boolean = false) {
     Box(modifier.height(6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        if (!indeterminate) Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-        else Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+        if (!indeterminate) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+        } else {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+        }
     }
 }
 
@@ -297,9 +365,13 @@ private fun ActiveCard(task: DownloadTask, count: Int, speed: Long, onClick: () 
                 Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 FlatProgress(task.progress, Modifier.fillMaxWidth().padding(vertical = 8.dp))
                 Row {
-                    Text(statusText(task, speed, str), style = MaterialTheme.typography.labelSmall,
+                    Text(
+                        statusText(task, speed, str),
+                        style = MaterialTheme.typography.labelSmall,
                         color = if (task.status == DownloadStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f), maxLines = 1)
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                    )
                     Text("${(task.progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
@@ -321,8 +393,9 @@ fun statusText(task: DownloadTask, speed: Long, str: Strings): String = when (ta
         compactProgress(task.downloadedBytes + task.audioDownloadedBytes, task.totalBytes.takeIf { it > 0 }?.plus(task.audioTotalBytes.coerceAtLeast(0)))
     // "Download later" ones say when.
     DownloadStatus.QUEUED -> when {
-        task.startAfter > System.currentTimeMillis() -> "${str.scheduled} · " +
-            java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(task.startAfter)) + if (task.wifiOnly) " ${str.onWifi}" else ""
+        task.startAfter > System.currentTimeMillis() ->
+            "${str.scheduled} · " +
+                java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(task.startAfter)) + if (task.wifiOnly) " ${str.onWifi}" else ""
         task.wifiOnly -> str.waitingWifi
         else -> str.waiting
     }
@@ -349,15 +422,21 @@ fun FileThumb(task: DownloadTask, modifier: Modifier) {
         }
         Icon(if (task.type == ContentType.AUDIO) GrablyIcons.MusicNote else GrablyIcons.PlayCircle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (model != null) AsyncImage(model, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        if (task.type == ContentType.AUDIO && model != null) Box(
-            Modifier.align(Alignment.BottomStart).padding(5.dp).size(20.dp).clip(CircleShape).background(Color.Black),
-            contentAlignment = Alignment.Center,
-        ) { Icon(GrablyIcons.MusicNote, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
-        if (task.durationSec > 0 && task.type == ContentType.VIDEO) Text(
-            Format.duration(task.durationSec), color = Color.White, style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).clip(RoundedCornerShape(5.dp))
-                .background(Color.Black).padding(horizontal = 5.dp, vertical = 1.dp),
-        )
+        if (task.type == ContentType.AUDIO && model != null) {
+            Box(
+                Modifier.align(Alignment.BottomStart).padding(5.dp).size(20.dp).clip(CircleShape).background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) { Icon(GrablyIcons.MusicNote, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+        }
+        if (task.durationSec > 0 && task.type == ContentType.VIDEO) {
+            Text(
+                Format.duration(task.durationSec),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).clip(RoundedCornerShape(5.dp))
+                    .background(Color.Black).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+        }
     }
 }
 
@@ -374,30 +453,40 @@ private fun DoneRow(task: DownloadTask, watched: Float?, selected: Boolean?, onC
             Text(task.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 task.quality?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.primaryContainer)
-                            .padding(horizontal = 5.dp, vertical = 1.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
                     listOf(if (task.type == ContentType.AUDIO) Format.duration(task.durationSec) else "", Format.bytes(task.totalBytes))
                         .filter { it.isNotBlank() }.joinToString(" · "),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             val progress = watched ?: if (task.lastPlayedPositionMs > 0 && task.durationSec > 0) task.lastPlayedPositionMs / 1000f / task.durationSec else null
-            if (progress != null && progress > 0f) FlatProgress(
-                progress.coerceIn(0f, 1f),
-                Modifier.padding(top = 8.dp).fillMaxWidth(0.6f).height(3.dp),
-            )
+            if (progress != null && progress > 0f) {
+                FlatProgress(
+                    progress.coerceIn(0f, 1f),
+                    Modifier.padding(top = 8.dp).fillMaxWidth(0.6f).height(3.dp),
+                )
+            }
         }
-        if (selected != null) Box(
-            Modifier.padding(end = 10.dp).size(24.dp).clip(CircleShape)
-                .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
-            contentAlignment = Alignment.Center,
-        ) { if (selected) Icon(GrablyIcons.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp)) }
-        else GrablyIconButton(GrablyIcons.MoreVert, str.more, onMore, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (selected != null) {
+            Box(
+                Modifier.padding(end = 10.dp).size(24.dp).clip(CircleShape)
+                    .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) { if (selected) Icon(GrablyIcons.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp)) }
+        } else {
+            GrablyIconButton(GrablyIcons.MoreVert, str.more, onMore, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -421,10 +510,16 @@ private fun ItemMenu(
                     Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            GrablyIconButton(GrablyIcons.Edit, str.rename, { onRename(); onDismiss() }, container = MaterialTheme.colorScheme.surfaceContainerHigh)
+            GrablyIconButton(GrablyIcons.Edit, str.rename, {
+                onRename()
+                onDismiss()
+            }, container = MaterialTheme.colorScheme.surfaceContainerHigh)
         }
         HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        fun go(a: () -> Unit) = { a(); onDismiss() }
+        fun go(a: () -> Unit) = {
+            a()
+            onDismiss()
+        }
         if (task.type == ContentType.VIDEO) {
             MenuRow(GrablyIcons.AudioFile, str.convertToAudio, Color(0xFFFF8A3D), go(onConvert))
         }

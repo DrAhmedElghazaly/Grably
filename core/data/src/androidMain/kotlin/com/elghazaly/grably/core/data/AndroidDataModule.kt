@@ -10,7 +10,8 @@ internal actual val platformDataModule: org.koin.core.module.Module = module {
     single<LibraryRepository> {
         val context = androidContext()
         LibraryRepositoryImpl(
-            get(), get(),
+            get(),
+            get(),
             partsDir = File(context.noBackupFilesDir, "parts"),
             vaultRoot = File(context.filesDir, "vault"),
             scanFiles = { paths -> MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null) },
@@ -18,10 +19,15 @@ internal actual val platformDataModule: org.koin.core.module.Module = module {
     }
     single<BrowserRepository> {
         val prefs = androidContext().getSharedPreferences("sites", Context.MODE_PRIVATE)
-        BrowserRepositoryImpl(get(), get(), get(), object : OneTimeFlags {
-            override fun isSet(name: String) = prefs.getBoolean(name, false)
-            override fun set(name: String) = prefs.edit().putBoolean(name, true).apply()
-        })
+        BrowserRepositoryImpl(
+            get(),
+            get(),
+            get(),
+            object : OneTimeFlags {
+                override fun isSet(name: String) = prefs.getBoolean(name, false)
+                override fun set(name: String) = prefs.edit().putBoolean(name, true).apply()
+            },
+        )
     }
     single<GalleryRepository> { MediaStoreGalleryRepository(androidContext()) }
 }

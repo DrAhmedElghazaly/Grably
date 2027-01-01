@@ -12,8 +12,7 @@ import java.nio.ByteBuffer
 class AudioTagsTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun box(type: String, body: ByteArray) =
-        ByteBuffer.allocate(8 + body.size).putInt(8 + body.size).put(type.toByteArray(Charsets.ISO_8859_1)).put(body).array()
+    private fun box(type: String, body: ByteArray) = ByteBuffer.allocate(8 + body.size).putInt(8 + body.size).put(type.toByteArray(Charsets.ISO_8859_1)).put(body).array()
 
     private fun Int.bytes() = ByteBuffer.allocate(4).putInt(this).array()
 
@@ -105,8 +104,14 @@ class AudioTagsTest {
 
     @Test
     fun artistAndSongComeFromTheTitle() {
-        AudioTags.fromTitle("Arijit Singh - Tum Hi Ho", cover = null).let { assertEquals("Tum Hi Ho", it.title); assertEquals("Arijit Singh", it.artist) }
-        AudioTags.fromTitle("Lofi beats to study to", "Lofi Girl", null).let { assertEquals("Lofi beats to study to", it.title); assertEquals("Lofi Girl", it.artist) }
+        AudioTags.fromTitle("Arijit Singh - Tum Hi Ho", cover = null).let {
+            assertEquals("Tum Hi Ho", it.title)
+            assertEquals("Arijit Singh", it.artist)
+        }
+        AudioTags.fromTitle("Lofi beats to study to", "Lofi Girl", null).let {
+            assertEquals("Lofi beats to study to", it.title)
+            assertEquals("Lofi Girl", it.artist)
+        }
         assertNull(AudioTags.fromTitle("Just a title", cover = null).artist)
     }
 }

@@ -9,6 +9,7 @@ import androidx.media3.common.DataReader
 import androidx.media3.common.Format
 import androidx.media3.common.util.MediaFormatUtil
 import androidx.media3.common.util.ParsableByteArray
+import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.DefaultExtractorInput
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -18,7 +19,6 @@ import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
-import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
 import java.io.Closeable
@@ -59,8 +59,10 @@ internal class Timeline {
 internal interface TrackReader : Closeable {
     val format: MediaFormat
     val rotation: Int
+
     /** Presentation time of the next sample, or null when the track is finished. */
     fun nextTime(): Long?
+
     /** Copies the next sample into a buffer from [buffer] (sized for it) and fills [info]. */
     fun read(buffer: (Int) -> ByteBuffer, info: MediaCodec.BufferInfo): ByteBuffer
 }
@@ -82,21 +84,33 @@ internal class Media3TrackReader private constructor(private val file: File, pri
         private val timeline = Timeline()
         private val scratch by lazy { ByteArray(64 * 1024) }
 
-        override fun format(format: Format) { fmt = format }
+        override fun format(format: Format) {
+            fmt = format
+        }
 
         private fun ensure(extra: Int) {
             if (len + extra > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, len + extra))
         }
 
         override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, sampleDataPart: Int): Int {
-            val n = if (keep) { ensure(length); input.read(buf, len, length) } else input.read(scratch, 0, minOf(length, scratch.size))
-            if (n == C.RESULT_END_OF_INPUT) { if (allowEndOfInput) return n else throw EOFException() }
+            val n = if (keep) {
+                ensure(length)
+                input.read(buf, len, length)
+            } else {
+                input.read(scratch, 0, minOf(length, scratch.size))
+            }
+            if (n == C.RESULT_END_OF_INPUT) {
+                if (allowEndOfInput) return n else throw EOFException()
+            }
             if (keep) len += n
             return n
         }
 
         override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
-            if (!keep) { data.skipBytes(length); return }
+            if (!keep) {
+                data.skipBytes(length)
+                return
+            }
             ensure(length)
             data.readBytes(buf, len, length)
             len += length
@@ -137,7 +151,10 @@ internal class Media3TrackReader private constructor(private val file: File, pri
             reader.seek(0)
             val probe = DefaultExtractorInput(reader, 0, length)
             runCatching { e.sniff(probe) }.getOrDefault(false).also { if (!it) e.release() }
-        } ?: run { reader.close(); throw IOException("Unrecognized media file") }
+        } ?: run {
+            reader.close()
+            throw IOException("Unrecognized media file")
+        }
         // HLS parts are many TS segments back to back. The default TS mode treats every segment start as a
         // discontinuity and drops the frame in flight (one per segment); HLS mode reads across them, like ExoPlayer.
         extractor = if (sniffed.underlyingImplementation is TsExtractor) {
@@ -145,9 +162,16 @@ internal class Media3TrackReader private constructor(private val file: File, pri
             isTs = true
             // Media3's TS H.264/H.265 readers only finish a frame when the next one starts, so the stream's
             // last frame would be lost; a closing packet after the file's end starts that "next" frame.
-            if (trackType == C.TRACK_TYPE_VIDEO) TsTail.closingPacket(file)?.let { reader.tail = it; length += it.size }
+            if (trackType == C.TRACK_TYPE_VIDEO) {
+                TsTail.closingPacket(file)?.let {
+                    reader.tail = it
+                    length += it.size
+                }
+            }
             TsExtractor(TsExtractor.MODE_HLS, TimestampAdjuster(0), DefaultTsPayloadReaderFactory())
-        } else sniffed
+        } else {
+            sniffed
+        }
         reader.seek(0)
         input = DefaultExtractorInput(reader, 0, length)
         extractor.init(object : ExtractorOutput {
@@ -160,7 +184,10 @@ internal class Media3TrackReader private constructor(private val file: File, pri
         })
         // Read until the wanted track has announced its format.
         while (selected?.fmt == null && pump()) Unit
-        if (selected?.fmt == null) { close(); throw IOException("No ${if (trackType == C.TRACK_TYPE_VIDEO) "video" else "audio"} track") }
+        if (selected?.fmt == null) {
+            close()
+            throw IOException("No ${if (trackType == C.TRACK_TYPE_VIDEO) "video" else "audio"} track")
+        }
     }
 
     /** The track's Media3 format, for Media3's own muxer. */
@@ -211,18 +238,23 @@ internal class Media3TrackReader private constructor(private val file: File, pri
     }
 
     /** Buffered random-access file input for the extractor, plus optional [tail] bytes served after the file's end. */
-    private class FileReader(file: File) : DataReader, Closeable {
+    private class FileReader(file: File) :
+        DataReader,
+        Closeable {
         private val raf = RandomAccessFile(file, "r")
         private val fileLength = raf.length()
         private val buf = ByteArray(512 * 1024)
         private var pos = 0
         private var lim = 0
+
         /** Absolute position of the next byte returned. */
         private var at = 0L
         var tail = ByteArray(0)
 
         fun seek(to: Long) {
-            at = to; pos = 0; lim = 0
+            at = to
+            pos = 0
+            lim = 0
             if (to < fileLength) raf.seek(to)
         }
 
@@ -239,11 +271,20 @@ internal class Media3TrackReader private constructor(private val file: File, pri
             if (pos == lim) {
                 // Large reads skip the buffer.
                 val n = if (length >= buf.size) raf.read(target, offset, length) else -2
-                if (n >= 0) { at += n; return n }
-                if (n == -1) { at = fileLength; return read(target, offset, length) }
+                if (n >= 0) {
+                    at += n
+                    return n
+                }
+                if (n == -1) {
+                    at = fileLength
+                    return read(target, offset, length)
+                }
                 lim = raf.read(buf, 0, buf.size).coerceAtLeast(0)
                 pos = 0
-                if (lim == 0) { at = fileLength; return read(target, offset, length) }
+                if (lim == 0) {
+                    at = fileLength
+                    return read(target, offset, length)
+                }
             }
             val n = minOf(length, lim - pos)
             System.arraycopy(buf, pos, target, offset, n)
@@ -256,8 +297,7 @@ internal class Media3TrackReader private constructor(private val file: File, pri
     }
 
     companion object {
-        fun open(file: File, prefix: String): Media3TrackReader =
-            Media3TrackReader(file, if (prefix == "video/") C.TRACK_TYPE_VIDEO else C.TRACK_TYPE_AUDIO)
+        fun open(file: File, prefix: String): Media3TrackReader = Media3TrackReader(file, if (prefix == "video/") C.TRACK_TYPE_VIDEO else C.TRACK_TYPE_AUDIO)
     }
 }
 
@@ -289,8 +329,12 @@ internal class PlatformTrackReader(file: File, prefix: String) : TrackReader {
         val out = buffer(maxOf(maxSize, 4 * 1024 * 1024))
         out.clear()
         val size = ex.readSampleData(out, 0)
-        info.set(0, size, ex.sampleTime,
-            if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+        info.set(
+            0,
+            size,
+            ex.sampleTime,
+            if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0,
+        )
         ex.advance()
         return out
     }

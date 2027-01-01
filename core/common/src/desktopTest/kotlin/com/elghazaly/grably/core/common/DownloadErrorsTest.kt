@@ -6,8 +6,12 @@ import org.junit.Test
 class DownloadErrorsTest {
     @Test
     fun rawErrorsBecomeOneShortLine() {
-        assertEquals("Name too long. Tap retry",
-            DownloadErrors.friendly("/storage/emulated/0/Download/Grably/350K views … .mp4.part.chunks.tmp: open failed: ENAMETOOLONG (File name too long)"))
+        assertEquals(
+            "Name too long. Tap retry",
+            DownloadErrors.friendly(
+                "/storage/emulated/0/Download/Grably/350K views … .mp4.part.chunks.tmp: open failed: ENAMETOOLONG (File name too long)",
+            ),
+        )
         assertEquals("Couldn't save the file. Tap retry", DownloadErrors.friendly("Could not save file: /storage/x.mp4: open failed: ENOENT"))
         assertEquals("Link expired. Tap retry", DownloadErrors.friendly("Link expired or login required"))
         assertEquals("Not enough storage", DownloadErrors.friendly("write failed: ENOSPC (No space left on device)"))

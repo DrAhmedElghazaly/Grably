@@ -13,15 +13,13 @@ import java.nio.ByteBuffer
 object GrablyMp4Boxes {
     fun ftyp(): ByteArray = Boxes.ftyp().bytes()
 
-    fun hdlr(isVideo: Boolean): ByteArray =
-        (if (isVideo) Boxes.hdlr("vide", "VideoHandle") else Boxes.hdlr("soun", "SoundHandle")).bytes()
+    fun hdlr(isVideo: Boolean): ByteArray = (if (isVideo) Boxes.hdlr("vide", "VideoHandle") else Boxes.hdlr("soun", "SoundHandle")).bytes()
 
     fun mediaHeader(isVideo: Boolean): ByteArray = (if (isVideo) Boxes.vmhd() else Boxes.smhd()).bytes()
 
     fun dinf(): ByteArray = Boxes.dinf(Boxes.dref(Boxes.localUrl())).bytes()
 
-    fun stsd(format: Format, isVideo: Boolean): ByteArray =
-        Boxes.stsd(if (isVideo) Boxes.videoSampleEntry(format) else Boxes.audioSampleEntry(format)).bytes()
+    fun stsd(format: Format, isVideo: Boolean): ByteArray = Boxes.stsd(if (isVideo) Boxes.videoSampleEntry(format) else Boxes.audioSampleEntry(format)).bytes()
 
     /** H.264/H.265 samples from MPEG-TS use start codes; MP4 needs length prefixes. Other samples pass through. */
     fun toAvcc(format: Format, sample: ByteArray): ByteArray {

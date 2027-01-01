@@ -10,4 +10,14 @@ plugins {
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.androidx.room) apply false
     alias(libs.plugins.google.services) apply false
+    alias(libs.plugins.ktlint) apply false
+}
+
+subprojects {
+    apply(plugin = "org.jlleitschuh.gradle.ktlint")
+    extensions.configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
+        filter {
+            exclude { it.file.path.contains("/build/generated/") }
+        }
+    }
 }

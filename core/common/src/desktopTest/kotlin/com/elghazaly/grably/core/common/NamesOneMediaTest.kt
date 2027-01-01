@@ -53,8 +53,11 @@ class ExtractUrlsTest {
         """.trimIndent()
         org.junit.Assert.assertEquals(
             listOf(
-                "https://www.youtube.com/watch?v=abc123DEF45", "https://youtu.be/xyz98765432", "https://www.tiktok.com/@a/video/123",
-                "https://www.instagram.com/reel/C1/", "https://m.facebook.com/watch?v=55",
+                "https://www.youtube.com/watch?v=abc123DEF45",
+                "https://youtu.be/xyz98765432",
+                "https://www.tiktok.com/@a/video/123",
+                "https://www.instagram.com/reel/C1/",
+                "https://m.facebook.com/watch?v=55",
             ),
             Urls.extractUrls(text),
         )

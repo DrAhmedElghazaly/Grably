@@ -14,8 +14,8 @@ internal object TsTail {
         val head = file.inputStream().use { input -> ByteArray(minOf(file.length(), 2L * 1024 * 1024).toInt()).also { input.read(it) } }
         val (pid, streamType) = videoStream(head) ?: return null
         val aud = when (streamType) {
-            0x1B -> byteArrayOf(0, 0, 0, 1, 0x09, 0xF0.toByte())          // H.264 AUD
-            0x24 -> byteArrayOf(0, 0, 0, 1, 0x46, 0x01, 0x50)             // H.265 AUD
+            0x1B -> byteArrayOf(0, 0, 0, 1, 0x09, 0xF0.toByte()) // H.264 AUD
+            0x24 -> byteArrayOf(0, 0, 0, 1, 0x46, 0x01, 0x50) // H.265 AUD
             else -> return null
         }
         // PES header without timestamps: start code, video stream id, unbounded length, no optional fields.
@@ -40,7 +40,10 @@ internal object TsTail {
         var pmtPid = -1
         var i = 0
         while (i + PACKET <= data.size) {
-            if (data[i] != 0x47.toByte()) { i++; continue } // resync
+            if (data[i] != 0x47.toByte()) {
+                i++
+                continue
+            } // resync
             val pusi = data[i + 1].toInt() and 0x40 != 0
             val pid = (data[i + 1].toInt() and 0x1F shl 8) or (data[i + 2].toInt() and 0xFF)
             val afc = data[i + 3].toInt() shr 4 and 3
@@ -54,7 +57,10 @@ internal object TsTail {
                     var q = p + 8
                     while (q + 4 <= sectionEnd) {
                         val program = (data[q].toInt() and 0xFF shl 8) or (data[q + 1].toInt() and 0xFF)
-                        if (program != 0) { pmtPid = (data[q + 2].toInt() and 0x1F shl 8) or (data[q + 3].toInt() and 0xFF); break }
+                        if (program != 0) {
+                            pmtPid = (data[q + 2].toInt() and 0x1F shl 8) or (data[q + 3].toInt() and 0xFF)
+                            break
+                        }
                         q += 4
                     }
                 } else if (pid == pmtPid && p + 12 < end && data[p].toInt() == 2) {

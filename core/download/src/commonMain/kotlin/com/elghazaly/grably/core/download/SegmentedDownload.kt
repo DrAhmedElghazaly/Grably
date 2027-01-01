@@ -21,13 +21,15 @@ internal object SegmentPlan {
      * Parallel connections for a file of [total] bytes. [requested] 0 keeps the automatic
      * behaviour (more for big files, one for tiny ones); 1..16 is the user's slider override.
      */
-    fun connectionsFor(total: Long, requested: Int = 0): Int =
-        if (requested > 0) requested.coerceIn(1, 16)
-        else when {
+    fun connectionsFor(total: Long, requested: Int = 0): Int = if (requested > 0) {
+        requested.coerceIn(1, 16)
+    } else {
+        when {
             total < 2L * 1024 * 1024 -> 1
             total < 24L * 1024 * 1024 -> 4
             else -> 8
         }
+    }
 }
 
 /**
@@ -52,17 +54,24 @@ internal class ChunkState private constructor(
 
     @Synchronized fun pending(): List<Int> = (0 until count).filter { !done[it] }
 
-    @Synchronized fun doneBytes(): Long = (0 until count).filter { done[it] }.sumOf { SegmentPlan.range(it, total, chunk).let { r -> r.last - r.first + 1 } }
+    @Synchronized fun doneBytes(): Long = (0 until count).filter {
+        done[it]
+    }.sumOf { SegmentPlan.range(it, total, chunk).let { r -> r.last - r.first + 1 } }
 
     @Synchronized fun isComplete() = done.cardinality() == count
 
     private fun save() {
         val tmp = File(file.path + ".tmp")
         tmp.writeText("$total $chunk ${done.toByteArray().joinToString("") { "%02x".format(it) }}")
-        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        if (!tmp.renameTo(file)) {
+            file.writeText(tmp.readText())
+            tmp.delete()
+        }
     }
 
-    fun delete() { file.delete() }
+    fun delete() {
+        file.delete()
+    }
 
     companion object {
         fun stateFile(part: File) = File(part.path + ".chunks")
@@ -81,8 +90,13 @@ internal class ChunkState private constructor(
                 if (oldChunk > chunk && oldChunk % chunk == 0L) {
                     val old = BitSet.valueOf(saved[2].chunked(2).map { it.toInt(16).toByte() }.toByteArray())
                     val per = (oldChunk / chunk).toInt()
-                    for (i in 0 until SegmentPlan.chunkCount(total, oldChunk)) if (old[i]) {
-                        for (j in 0 until per) { val k = i * per + j; if (k < SegmentPlan.chunkCount(total, chunk)) bits.set(k) }
+                    for (i in 0 until SegmentPlan.chunkCount(total, oldChunk)) {
+                        if (old[i]) {
+                            for (j in 0 until per) {
+                                val k = i * per + j
+                                if (k < SegmentPlan.chunkCount(total, chunk)) bits.set(k)
+                            }
+                        }
                     }
                 }
             }

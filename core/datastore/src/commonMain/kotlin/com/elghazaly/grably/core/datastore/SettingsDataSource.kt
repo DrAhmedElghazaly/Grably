@@ -156,7 +156,9 @@ class SettingsDataSource(private val dataStore: DataStore<Preferences>, val defa
         autoSubtitles = p[K.autoSubtitles] ?: false,
         saveSubtitles = p[K.saveSubtitles] ?: true,
         // Legacy values ("ASK", "AUDIO", "MP3") were not video qualities: land on 720p.
-        defaultQuality = p[K.defaultQuality]?.takeIf { it == "BEST" || it.removePrefix("P").toIntOrNull() in listOf(144, 240, 360, 480, 720, 1080) } ?: "P720",
+        defaultQuality = p[K.defaultQuality]?.takeIf {
+            it == "BEST" || it.removePrefix("P").toIntOrNull() in listOf(144, 240, 360, 480, 720, 1080)
+        } ?: "P720",
         fallbackToLower = p[K.fallbackToLower] ?: true,
         recentClearedIds = p[K.recentClearedIds]?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty(),
         sponsorBlock = p[K.sponsorBlock] ?: true,

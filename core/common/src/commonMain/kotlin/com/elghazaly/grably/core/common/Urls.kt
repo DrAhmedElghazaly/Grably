@@ -13,7 +13,7 @@ enum class Platform(val title: String, val home: String, val packageName: String
     DAILYMOTION("Dailymotion", "https://www.dailymotion.com/", "com.dailymotion.dailymotion"),
     VIMEO("Vimeo", "https://vimeo.com/", "com.vimeo.android.videoapp"),
     BILIBILI("Bilibili", "https://m.bilibili.com/", "tv.danmaku.bili"),
-    OTHER("Web", "", null);
+    OTHER("Web", "", null),
 }
 
 object Urls {
@@ -44,14 +44,14 @@ object Urls {
     }
 
     /** A direct link to a video, song or picture file (".mp4", ".m3u8", ".mp3"…). */
-    fun isMediaFile(url: String): Boolean =
-        url.substringBefore('#').substringBefore('?').substringAfterLast('.', "").lowercase() in
-            setOf("mp4", "m4v", "webm", "mkv", "mov", "m3u8", "mpd", "mp3", "m4a", "aac", "ogg", "opus", "flac", "wav", "jpg", "jpeg", "png", "webp", "gif")
+    fun isMediaFile(url: String): Boolean = url.substringBefore('#').substringBefore('?').substringAfterLast('.', "").lowercase() in
+        setOf("mp4", "m4v", "webm", "mkv", "mov", "m3u8", "mpd", "mp3", "m4a", "aac", "ogg", "opus", "flac", "wav", "jpg", "jpeg", "png", "webp", "gif")
 
     fun looksLikeUrl(text: String): Boolean {
         val t = text.trim()
         if (t.contains(' ')) return false
-        return t.startsWith("http://", true) || t.startsWith("https://", true) ||
+        return t.startsWith("http://", true) ||
+            t.startsWith("https://", true) ||
             Regex("""^[\w-]+(\.[\w-]+)+(/.*)?$""").matches(t)
     }
 

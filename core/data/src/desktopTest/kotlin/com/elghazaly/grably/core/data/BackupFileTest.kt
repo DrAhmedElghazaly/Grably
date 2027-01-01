@@ -28,7 +28,10 @@ class BackupFileTest {
 
     @Test
     fun settingsApplyAndIgnoreJunk() {
-        val s = BackupFile.applySettings(AppSettings(), mapOf("themeMode" to "DARK", "playbackSpeed" to "1.25", "videoEndMode" to "nonsense", "sponsorBlock" to "false"))
+        val s = BackupFile.applySettings(
+            AppSettings(),
+            mapOf("themeMode" to "DARK", "playbackSpeed" to "1.25", "videoEndMode" to "nonsense", "sponsorBlock" to "false"),
+        )
         assertEquals(ThemeMode.DARK, s.themeMode)
         assertEquals(1.25f, s.playbackSpeed)
         assertEquals(VideoEndMode.REPEAT_ONE, s.videoEndMode)

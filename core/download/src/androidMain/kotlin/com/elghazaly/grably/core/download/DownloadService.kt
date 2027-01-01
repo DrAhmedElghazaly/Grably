@@ -40,7 +40,9 @@ class DownloadService : LifecycleService() {
         lastStartId = startId
         val started = try {
             ServiceCompat.startForeground(
-                this, DownloadNotifier.ID_PROGRESS, notifier.progressNotification(emptyList()),
+                this,
+                DownloadNotifier.ID_PROGRESS,
+                notifier.progressNotification(emptyList()),
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
             )
             true
@@ -87,8 +89,11 @@ class DownloadService : LifecycleService() {
     companion object {
         const val ACTION_PAUSE_ALL = "pause_all"
         private const val TAG = "DownloadService"
+
         @Volatile private var instance: DownloadService? = null
+
         @Volatile private var inForeground = false
+
         @Volatile private var stopRequested = false
         private val main = Handler(Looper.getMainLooper())
 

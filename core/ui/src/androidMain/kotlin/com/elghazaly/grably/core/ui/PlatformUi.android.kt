@@ -5,14 +5,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import com.elghazaly.grably.core.common.Permissions
+import kotlinx.coroutines.launch
 
 @Composable
 actual fun rememberToaster(): Toaster {
     val context = LocalContext.current
-    return remember(context) { Toaster { message, long -> Toast.makeText(context, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() } }
+    return remember(
+        context,
+    ) { Toaster { message, long -> Toast.makeText(context, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() } }
 }
 
 @Composable
@@ -26,7 +28,10 @@ actual fun rememberStorageAccess(): StorageAccess {
     return remember(context, launcher) {
         StorageAccess(
             granted = { Permissions.granted(context, Permissions.storageWrite) },
-            request = { onResult -> pending[0] = onResult; launcher.launch(Permissions.storageWrite) },
+            request = { onResult ->
+                pending[0] = onResult
+                launcher.launch(Permissions.storageWrite)
+            },
         )
     }
 }
@@ -55,11 +60,13 @@ actual fun rememberTextFilePicker(onPicked: (PickedText) -> Unit): () -> Unit {
     val current = androidx.compose.runtime.rememberUpdatedState(onPicked)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: android.net.Uri? ->
-        if (uri != null) scope.launch {
-            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+        if (uri != null) {
+            scope.launch {
+                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+                }
+                current.value(PickedText(uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.').orEmpty(), text))
             }
-            current.value(PickedText(uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.').orEmpty(), text))
         }
     }
     return { launcher.launch(arrayOf("text/*")) }

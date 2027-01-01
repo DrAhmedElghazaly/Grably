@@ -8,13 +8,19 @@ object HomeTabs {
     const val YOUTUBE = 1
 
     private val _request = MutableStateFlow<Int?>(null)
+
     /** The tab to show next; Home clears it once shown. */
     val request: StateFlow<Int?> = _request
 
-    fun show(tab: Int) { _request.value = tab }
-    fun consumed() { _request.value = null }
+    fun show(tab: Int) {
+        _request.value = tab
+    }
+    fun consumed() {
+        _request.value = null
+    }
 
     private val _search = MutableStateFlow<Pair<String, com.elghazaly.grably.core.model.SearchFilter?>?>(null)
+
     /** A search to run in the YouTube tab, with an optional filter (it shows that tab and clears this once started). */
     val search: StateFlow<Pair<String, com.elghazaly.grably.core.model.SearchFilter?>?> = _search
 
@@ -22,5 +28,7 @@ object HomeTabs {
         _search.value = query to filter
         show(YOUTUBE)
     }
-    fun searchConsumed() { _search.value = null }
+    fun searchConsumed() {
+        _search.value = null
+    }
 }

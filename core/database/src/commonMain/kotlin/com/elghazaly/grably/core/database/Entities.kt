@@ -173,8 +173,7 @@ data class DeletedHistoryEntity(
     val deletedAt: Long,
 )
 
-fun DeletedHistoryEntity.asModel() =
-    com.elghazaly.grably.core.model.DeletedDownload(id, title, pageUrl, url, thumbnail, mimeType, quality, sizeBytes, durationSec, deletedAt)
+fun DeletedHistoryEntity.asModel() = com.elghazaly.grably.core.model.DeletedDownload(id, title, pageUrl, url, thumbnail, mimeType, quality, sizeBytes, durationSec, deletedAt)
 
 /** Where a played video was left ([itemKey]: file path or page URL). Capped; the least recently opened rows go first. */
 @Entity(tableName = "play_history", indices = [Index("openedAt")])
@@ -189,7 +188,15 @@ data class PlayHistoryEntity(
     val uploader: String? = null,
 )
 
-fun PlayHistoryEntity.asModel() = com.elghazaly.grably.core.model.PlayHistoryEntry(itemKey, title, positionMs, durationMs, openedAt, thumbnail, uploader)
+fun PlayHistoryEntity.asModel() = com.elghazaly.grably.core.model.PlayHistoryEntry(
+    itemKey,
+    title,
+    positionMs,
+    durationMs,
+    openedAt,
+    thumbnail,
+    uploader,
+)
 
 /** Videos saved with "Watch later", by page URL. */
 @Entity(tableName = "saved_videos", indices = [Index("savedAt")])

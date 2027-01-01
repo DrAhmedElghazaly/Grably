@@ -5,8 +5,6 @@ import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,12 +20,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
@@ -36,8 +36,12 @@ import com.elghazaly.grably.core.designsystem.strings
 import java.io.File
 
 private val SharedDirs = listOf(
-    Environment.DIRECTORY_DOWNLOADS, Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_MUSIC,
-    Environment.DIRECTORY_DCIM, Environment.DIRECTORY_PICTURES, Environment.DIRECTORY_DOCUMENTS,
+    Environment.DIRECTORY_DOWNLOADS,
+    Environment.DIRECTORY_MOVIES,
+    Environment.DIRECTORY_MUSIC,
+    Environment.DIRECTORY_DCIM,
+    Environment.DIRECTORY_PICTURES,
+    Environment.DIRECTORY_DOCUMENTS,
 )
 
 /** A place files can be saved: the phone's own storage, or an SD card / USB drive, with the folders offered on it. */
@@ -122,7 +126,8 @@ internal fun FolderPickerDialog(current: String, onPick: (String) -> Unit, onDis
                     st != null -> st.label
                     else -> "Choose where to save"
                 },
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         text = {
@@ -132,38 +137,79 @@ internal fun FolderPickerDialog(current: String, onPick: (String) -> Unit, onDis
                         // Storages: the phone, then each SD card or USB drive.
                         st == null -> {
                             items(storages, key = { it.label + it.folders.first().path }) { s ->
-                                FolderRow(s.label, if (s.removable) GrablyIcons.Sd else GrablyIcons.Smartphone) { storage = s; error = null }
+                                FolderRow(s.label, if (s.removable) GrablyIcons.Sd else GrablyIcons.Smartphone) {
+                                    storage = s
+                                    error = null
+                                }
                             }
-                            if (storages.none { it.removable }) item {
-                                Text(
-                                    "No SD card or USB drive found. When one is in the phone, it shows up here.",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
+                            if (storages.none { it.removable }) {
+                                item {
+                                    Text(
+                                        "No SD card or USB drive found. When one is in the phone, it shows up here.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 8.dp),
+                                    )
+                                }
                             }
                         }
                         here == null -> {
-                            item { FolderRow("All storage", GrablyIcons.ArrowBack) { storage = null; error = null } }
+                            item {
+                                FolderRow("All storage", GrablyIcons.ArrowBack) {
+                                    storage = null
+                                    error = null
+                                }
+                            }
                             items(st.folders, key = { it.path }) { f ->
                                 val own = f.path.contains("/Android/data/")
-                                FolderRow(if (own) "Grably folder (removed with the app)" else f.name, GrablyIcons.Folder) { dir = f; error = null }
+                                FolderRow(if (own) "Grably folder (removed with the app)" else f.name, GrablyIcons.Folder) {
+                                    dir = f
+                                    error = null
+                                }
                             }
                         }
                         else -> {
-                            if (st.folders.none { it == here }) item { FolderRow("..", GrablyIcons.ArrowBack) { dir = here.parentFile; error = null } }
-                            else item { FolderRow(st.label, GrablyIcons.ArrowBack) { dir = null; error = null } }
-                            items(children, key = { it.path }) { f -> FolderRow(f.name, GrablyIcons.Folder) { dir = f; error = null } }
+                            if (st.folders.none { it == here }) {
+                                item {
+                                    FolderRow("..", GrablyIcons.ArrowBack) {
+                                        dir = here.parentFile
+                                        error = null
+                                    }
+                                }
+                            } else {
+                                item {
+                                    FolderRow(st.label, GrablyIcons.ArrowBack) {
+                                        dir = null
+                                        error = null
+                                    }
+                                }
+                            }
+                            items(children, key = { it.path }) { f ->
+                                FolderRow(f.name, GrablyIcons.Folder) {
+                                    dir = f
+                                    error = null
+                                }
+                            }
                         }
                     }
                 }
-                if (creating && here != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(newName, { newName = it.take(60) }, Modifier.weight(1f), singleLine = true, label = { Text(str.newFolder) })
-                    TextButton(onClick = {
-                        val name = newName.trim().replace(Regex("""[\\/:*?"<>|]"""), "_")
-                        if (name.isBlank()) return@TextButton
-                        val f = File(here, name)
-                        if (canSaveIn(f)) { dir = f; creating = false; newName = ""; error = null } else error = "Couldn't make that folder here"
-                    }) { Text(str.create) }
+                if (creating && here != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(newName, { newName = it.take(60) }, Modifier.weight(1f), singleLine = true, label = { Text(str.newFolder) })
+                        TextButton(onClick = {
+                            val name = newName.trim().replace(Regex("""[\\/:*?"<>|]"""), "_")
+                            if (name.isBlank()) return@TextButton
+                            val f = File(here, name)
+                            if (canSaveIn(f)) {
+                                dir = f
+                                creating = false
+                                newName = ""
+                                error = null
+                            } else {
+                                error = "Couldn't make that folder here"
+                            }
+                        }) { Text(str.create) }
+                    }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             }
@@ -172,7 +218,10 @@ internal fun FolderPickerDialog(current: String, onPick: (String) -> Unit, onDis
             TextButton(enabled = here != null, onClick = {
                 val d = here ?: return@TextButton
                 error = when {
-                    canSaveIn(d) -> { onPick(d.absolutePath); null }
+                    canSaveIn(d) -> {
+                        onPick(d.absolutePath)
+                        null
+                    }
                     st?.removable == true -> "This Android version doesn't let apps save in this card folder. Use the Grably folder on the card instead."
                     else -> "Grably can't save files in this folder. Choose another one."
                 }

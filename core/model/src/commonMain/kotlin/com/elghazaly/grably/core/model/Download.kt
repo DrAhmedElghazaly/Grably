@@ -1,6 +1,12 @@
 package com.elghazaly.grably.core.model
 
-enum class ContentType { VIDEO, AUDIO, IMAGE, OTHER;
+enum class ContentType {
+    VIDEO,
+    AUDIO,
+    IMAGE,
+    OTHER,
+    ;
+
     companion object {
         fun fromMime(mime: String?): ContentType = when {
             mime == null -> OTHER
@@ -12,7 +18,16 @@ enum class ContentType { VIDEO, AUDIO, IMAGE, OTHER;
     }
 }
 
-enum class DownloadStatus { QUEUED, RUNNING, PAUSED, WAITING_NETWORK, MERGING, COMPLETED, FAILED;
+enum class DownloadStatus {
+    QUEUED,
+    RUNNING,
+    PAUSED,
+    WAITING_NETWORK,
+    MERGING,
+    COMPLETED,
+    FAILED,
+    ;
+
     val isActive get() = this == QUEUED || this == RUNNING || this == MERGING || this == WAITING_NETWORK
 }
 
@@ -93,24 +108,27 @@ data class DownloadRequest(
 /** When a download sheet's "Later" choice starts the download. */
 object DownloadLater {
     /** The next 1:00 AM after [now] (local time). */
-    fun tonight(now: Long = System.currentTimeMillis(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): Long =
-        java.util.Calendar.getInstance(zone).apply {
-            timeInMillis = now
-            set(java.util.Calendar.HOUR_OF_DAY, 1); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-            if (timeInMillis <= now) add(java.util.Calendar.DAY_OF_YEAR, 1)
-        }.timeInMillis
+    fun tonight(now: Long = System.currentTimeMillis(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): Long = java.util.Calendar.getInstance(zone).apply {
+        timeInMillis = now
+        set(java.util.Calendar.HOUR_OF_DAY, 1)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+        if (timeInMillis <= now) add(java.util.Calendar.DAY_OF_YEAR, 1)
+    }.timeInMillis
 
     /** The next [hour]:[minute] after [now]. */
-    fun at(hour: Int, minute: Int, now: Long = System.currentTimeMillis(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): Long =
-        java.util.Calendar.getInstance(zone).apply {
-            timeInMillis = now
-            set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, minute); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-            if (timeInMillis <= now) add(java.util.Calendar.DAY_OF_YEAR, 1)
-        }.timeInMillis
+    fun at(hour: Int, minute: Int, now: Long = System.currentTimeMillis(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): Long = java.util.Calendar.getInstance(zone).apply {
+        timeInMillis = now
+        set(java.util.Calendar.HOUR_OF_DAY, hour)
+        set(java.util.Calendar.MINUTE, minute)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+        if (timeInMillis <= now) add(java.util.Calendar.DAY_OF_YEAR, 1)
+    }.timeInMillis
 
     /** True while [task] has to wait (its time hasn't come, or it wants Wi-Fi and the phone isn't on Wi-Fi). */
-    fun waiting(startAfter: Long, wifiOnly: Boolean, onWifi: Boolean, now: Long = System.currentTimeMillis()) =
-        startAfter > now || (wifiOnly && !onWifi)
+    fun waiting(startAfter: Long, wifiOnly: Boolean, onWifi: Boolean, now: Long = System.currentTimeMillis()) = startAfter > now || (wifiOnly && !onWifi)
 }
 
 /** A download the user deleted permanently; kept so it can be downloaded again. */

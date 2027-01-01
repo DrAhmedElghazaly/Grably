@@ -28,7 +28,9 @@ internal class DownloadNotifier(
 ) {
     private val nm = NotificationManagerCompat.from(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @Volatile private var serviceRunning = false
+
     @Volatile private var lastRefresh = 0L
 
     init {
@@ -44,7 +46,9 @@ internal class DownloadNotifier(
     }
 
     /** The service couldn't go foreground and stopped; the next download tries to start it again. */
-    fun serviceStopped() { serviceRunning = false }
+    fun serviceStopped() {
+        serviceRunning = false
+    }
 
     /** Starts/stops the foreground service and redraws the progress notification. */
     fun refresh(hasWork: Boolean) {
@@ -71,8 +75,12 @@ internal class DownloadNotifier(
             }
             if (!canPost()) return@launch
             // "Download progress" off: Android still needs a notification while downloads run, so it's one quiet line.
-            if (settings.current().notifyProgress) nm.notify(ID_PROGRESS, progressNotification(running))
-            else if (!minimalShown) { nm.notify(ID_PROGRESS, minimalNotification()); minimalShown = true }
+            if (settings.current().notifyProgress) {
+                nm.notify(ID_PROGRESS, progressNotification(running))
+            } else if (!minimalShown) {
+                nm.notify(ID_PROGRESS, minimalNotification())
+                minimalShown = true
+            }
         }
     }
 
@@ -95,8 +103,11 @@ internal class DownloadNotifier(
             running.size == 1 -> first.title
             else -> "Downloading ${running.size} files"
         }
-        val text = if (first?.status == DownloadStatus.MERGING) { if (first.filePath.endsWith(".mp3", ignoreCase = true)) "Converting to MP3…" else "Processing video…" }
-        else "${Format.bytes(done)} / ${if (total > 0) Format.bytes(total) else "--"}"
+        val text = if (first?.status == DownloadStatus.MERGING) {
+            if (first.filePath.endsWith(".mp3", ignoreCase = true)) "Converting to MP3…" else "Processing video…"
+        } else {
+            "${Format.bytes(done)} / ${if (total > 0) Format.bytes(total) else "--"}"
+        }
         return NotificationCompat.Builder(context, CH_PROGRESS)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(title)
@@ -145,7 +156,10 @@ internal class DownloadNotifier(
     }
 
     private fun actionIntent(action: String) = PendingIntent.getService(
-        context, action.hashCode(), Intent(context, DownloadService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
+        context,
+        action.hashCode(),
+        Intent(context, DownloadService::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE,
     )
 
     companion object {

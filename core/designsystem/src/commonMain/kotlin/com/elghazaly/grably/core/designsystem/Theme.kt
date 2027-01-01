@@ -1,5 +1,7 @@
 package com.elghazaly.grably.core.designsystem
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalRippleConfiguration
@@ -9,8 +11,6 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.material.ripple.RippleAlpha
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
-import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +35,7 @@ import com.elghazaly.grably.core.designsystem.res.plex_arabic_500
 import com.elghazaly.grably.core.designsystem.res.plex_arabic_600
 import com.elghazaly.grably.core.designsystem.res.plex_arabic_700
 import com.elghazaly.grably.core.model.ThemeAccent
+import org.jetbrains.compose.resources.Font
 
 /** Accent colours: (dark-theme primary, light-theme primary, secondary). */
 private data class AccentSpec(val dark: Color, val light: Color, val partner: Color)
@@ -144,8 +144,7 @@ val PlexArabic: FontFamily
     )
 
 private fun typographyOf(family: FontFamily, arabic: Boolean = false) = Typography().let { t ->
-    fun TextStyle.j(weight: FontWeight? = null, ls: Float? = null) =
-        copy(fontFamily = family, fontWeight = weight ?: fontWeight, letterSpacing = if (arabic) 0.sp else ls?.sp ?: letterSpacing)
+    fun TextStyle.j(weight: FontWeight? = null, ls: Float? = null) = copy(fontFamily = family, fontWeight = weight ?: fontWeight, letterSpacing = if (arabic) 0.sp else ls?.sp ?: letterSpacing)
     Typography(
         displayLarge = t.displayLarge.j(FontWeight.ExtraBold, -1f),
         displayMedium = t.displayMedium.j(FontWeight.ExtraBold, -0.8f),

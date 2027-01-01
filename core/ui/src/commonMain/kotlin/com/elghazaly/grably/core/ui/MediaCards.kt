@@ -36,12 +36,7 @@ import com.elghazaly.grably.core.model.ItemKind
 import com.elghazaly.grably.core.model.MediaItem
 
 @Composable
-fun Thumbnail(
-    url: String?,
-    modifier: Modifier = Modifier,
-    corner: Int = 14,
-    overlay: @Composable BoxScope.() -> Unit = {},
-) {
+fun Thumbnail(url: String?, modifier: Modifier = Modifier, corner: Int = 14, overlay: @Composable BoxScope.() -> Unit = {}) {
     Box(modifier.clip(RoundedCornerShape(corner.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         overlay()
@@ -68,8 +63,11 @@ fun Avatar(url: String?, size: Int = 36, modifier: Modifier = Modifier) {
         modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
-        if (url == null) Icon(GrablyIcons.Person, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size((size * 0.55f).dp))
-        else AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (url == null) {
+            Icon(GrablyIcons.Person, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size((size * 0.55f).dp))
+        } else {
+            AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
     }
 }
 
@@ -86,10 +84,14 @@ fun MediaItem.subtitle(): String = when (kind) {
 @Composable
 fun DownloadIconButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     GrablyIconButton(
-        GrablyIcons.Download, "Download", onClick, modifier,
+        GrablyIcons.Download,
+        "Download",
+        onClick,
+        modifier,
         tint = MaterialTheme.colorScheme.primary,
         container = MaterialTheme.colorScheme.primaryContainer,
-        size = 40.dp, iconSize = 21.dp,
+        size = 40.dp,
+        iconSize = 21.dp,
     )
 }
 
@@ -115,12 +117,19 @@ fun VideoFeedCard(item: MediaItem, onClick: () -> Unit, onDownload: () -> Unit, 
             WatchedBar(item.url)
         }
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
-            Avatar(item.uploaderAvatar, 38, Modifier.then(if (onChannel != null) Modifier.pressable(scaleDown = 0.9f, onClick = onChannel) else Modifier))
+            Avatar(
+                item.uploaderAvatar,
+                38,
+                Modifier.then(if (onChannel != null) Modifier.pressable(scaleDown = 0.9f, onClick = onChannel) else Modifier),
+            )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    item.subtitle(), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    item.subtitle(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -131,12 +140,7 @@ fun VideoFeedCard(item: MediaItem, onClick: () -> Unit, onDownload: () -> Unit, 
 
 /** Compact list row: thumbnail on the left. Used for search results and related videos. */
 @Composable
-fun MediaRow(
-    item: MediaItem,
-    onClick: () -> Unit,
-    onDownload: (() -> Unit)? = null,
-    onMore: (() -> Unit)? = null,
-) {
+fun MediaRow(item: MediaItem, onClick: () -> Unit, onDownload: (() -> Unit)? = null, onMore: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().pressable(scaleDown = 0.98f, role = null, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -156,19 +160,35 @@ fun MediaRow(
                             if (item.streamCount >= 0) Text("${item.streamCount}", color = Color.White, style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    else -> { CornerLabel(if (item.isLive) "LIVE" else Format.duration(item.durationSec), live = item.isLive); WatchedBar(item.url) }
+                    else -> {
+                        CornerLabel(if (item.isLive) "LIVE" else Format.duration(item.durationSec), live = item.isLive)
+                        WatchedBar(item.url)
+                    }
                 }
             }
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp)) {
-            Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                item.subtitle(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
+                item.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                item.subtitle(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
-        if (onDownload != null && item.kind == ItemKind.VIDEO && !item.isLive) DownloadIconButton(onDownload)
-        else if (onMore != null) GrablyIconButton(GrablyIcons.MoreVert, "More", onMore, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onDownload != null && item.kind == ItemKind.VIDEO && !item.isLive) {
+            DownloadIconButton(onDownload)
+        } else if (onMore != null) {
+            GrablyIconButton(GrablyIcons.MoreVert, "More", onMore, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -177,20 +197,35 @@ fun MediaRow(
 fun MediaTile(item: MediaItem, onClick: () -> Unit, onDownload: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.width(160.dp).pressable(scaleDown = 0.96f, role = null, onClick = onClick)) {
         Thumbnail(item.thumbnail, Modifier.fillMaxWidth().aspectRatio(1f), corner = 18) {
-            if (item.kind == ItemKind.PLAYLIST) Box(
-                Modifier.align(Alignment.BottomStart).padding(6.dp).size(34.dp).clip(CircleShape).background(Color.Black),
-                contentAlignment = Alignment.Center,
-            ) { Icon(GrablyIcons.PlaylistPlay, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-            else CornerLabel(Format.duration(item.durationSec))
+            if (item.kind == ItemKind.PLAYLIST) {
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(6.dp).size(34.dp).clip(CircleShape).background(Color.Black),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(GrablyIcons.PlaylistPlay, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+            } else {
+                CornerLabel(Format.duration(item.durationSec))
+            }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(6.dp).size(34.dp).clip(CircleShape).background(Color.Black)
                     .pressable(scaleDown = 0.85f, onClick = onDownload),
                 contentAlignment = Alignment.Center,
             ) { Icon(GrablyIcons.Download, "Download", tint = Color.White, modifier = Modifier.size(18.dp)) }
         }
-        Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-        Text(item.subtitle(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        Text(
+            item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            item.subtitle(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }

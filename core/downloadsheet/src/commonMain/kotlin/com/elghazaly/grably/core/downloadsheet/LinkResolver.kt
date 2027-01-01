@@ -18,8 +18,9 @@ class LinkResolver(
 ) {
     /** Never throws (except cancellation): a link that can't be read comes back with [SheetUi.error] set. */
     suspend fun resolve(url: String): SheetUi = try {
-        if (media.linkKind(url) != ItemKind.VIDEO) loadWebPage(url)
-        else {
+        if (media.linkKind(url) != ItemKind.VIDEO) {
+            loadWebPage(url)
+        } else {
             val d = media.details(url)
             SheetUi(
                 loading = false, title = d.item.title, thumbnail = d.item.thumbnail, durationSec = d.item.durationSec,
@@ -33,10 +34,19 @@ class LinkResolver(
         if (e is kotlinx.coroutines.CancellationException) throw e
         // YouTube bot-blocks some IPs (LOGIN_REQUIRED): fall back to the native readers.
         val x = runCatching { universal.extract(url) }.getOrNull()
-        if (x != null && x.options.isNotEmpty()) SheetUi(
-            loading = false, title = x.title, thumbnail = x.thumbnail, pageUrl = url,
-            options = x.options, headers = x.headers, durationSec = x.durationSec?.toLong() ?: -1,
-        ) else SheetUi(loading = false, pageUrl = url, error = e.message ?: "Couldn't load formats")
+        if (x != null && x.options.isNotEmpty()) {
+            SheetUi(
+                loading = false,
+                title = x.title,
+                thumbnail = x.thumbnail,
+                pageUrl = url,
+                options = x.options,
+                headers = x.headers,
+                durationSec = x.durationSec?.toLong() ?: -1,
+            )
+        } else {
+            SheetUi(loading = false, pageUrl = url, error = e.message ?: "Couldn't load formats")
+        }
     }
 
     private suspend fun loadWebPage(url: String): SheetUi {
@@ -46,50 +56,100 @@ class LinkResolver(
         if (com.elghazaly.grably.core.extractor.FacebookReader.isFacebook(url)) {
             val fb = universal.extract(url)
             timing("facebook (${fb?.options?.size ?: -1} options)")
-            if (fb != null && fb.options.isNotEmpty()) return SheetUi(
-                loading = false, title = fb.title, thumbnail = fb.thumbnail, pageUrl = url, options = fb.options, headers = fb.headers,
-                durationSec = fb.durationSec?.toLong() ?: -1,
-            )
+            if (fb != null && fb.options.isNotEmpty()) {
+                return SheetUi(
+                    loading = false,
+                    title = fb.title,
+                    thumbnail = fb.thumbnail,
+                    pageUrl = url,
+                    options = fb.options,
+                    headers = fb.headers,
+                    durationSec = fb.durationSec?.toLong() ?: -1,
+                )
+            }
         }
         // Sites with their own reader: the page's embedded data is a preview or one stream; the reader has every quality.
         if (com.elghazaly.grably.core.extractor.BilibiliReader.isBilibili(url) ||
             com.elghazaly.grably.core.extractor.DailymotionReader.videoId(url) != null ||
-            com.elghazaly.grably.core.extractor.VimeoReader.videoId(url) != null) {
+            com.elghazaly.grably.core.extractor.VimeoReader.videoId(url) != null
+        ) {
             val native = universal.extract(url)
             timing("site reader (${native?.options?.size ?: -1} options)")
-            if (native != null && native.options.isNotEmpty()) return SheetUi(
-                loading = false, title = native.title, thumbnail = native.thumbnail, pageUrl = url, options = native.options,
-                headers = native.headers, durationSec = native.durationSec?.toLong() ?: -1,
-            )
+            if (native != null && native.options.isNotEmpty()) {
+                return SheetUi(
+                    loading = false,
+                    title = native.title,
+                    thumbnail = native.thumbnail,
+                    pageUrl = url,
+                    options = native.options,
+                    headers = native.headers,
+                    durationSec = native.durationSec?.toLong() ?: -1,
+                )
+            }
         }
         val page = web.find(url)
-        if (page?.gone == true) return SheetUi(
-            loading = false, pageUrl = url, title = page.title, gone = true,
-            error = "This video was removed or is private. It can't be downloaded.",
-        )
+        if (page?.gone == true) {
+            return SheetUi(
+                loading = false,
+                pageUrl = url,
+                title = page.title,
+                gone = true,
+                error = "This video was removed or is private. It can't be downloaded.",
+            )
+        }
         // A photo post: the photos, plus a video of them with the post's music.
-        if (page != null && page.photos.isNotEmpty()) return SheetUi(
-            loading = false, title = page.title.orEmpty(), thumbnail = page.thumbnail ?: page.photos.first(), pageUrl = url,
-            options = photoPostOptions(page.photos, page.music), headers = page.headers, items = true,
-        )
+        if (page != null && page.photos.isNotEmpty()) {
+            return SheetUi(
+                loading = false,
+                title = page.title.orEmpty(),
+                thumbnail = page.thumbnail ?: page.photos.first(),
+                pageUrl = url,
+                options = photoPostOptions(page.photos, page.music),
+                headers = page.headers,
+                items = true,
+            )
+        }
         timing("page read (${page?.candidates?.size ?: -1} candidates)")
-        val r = if (page != null && page.candidates.isNotEmpty()) resolver.resolveWithReport(page.candidates, page.headers, page.durationSec)
-        else StreamResolver.Result(emptyList(), listOf("page: " + if (page == null) "couldn't load" else "no video data"))
+        val r = if (page != null && page.candidates.isNotEmpty()) {
+            resolver.resolveWithReport(page.candidates, page.headers, page.durationSec)
+        } else {
+            StreamResolver.Result(emptyList(), listOf("page: " + if (page == null) "couldn't load" else "no video data"))
+        }
         timing("resolved (${r.options.size} options)")
-        if (r.options.isNotEmpty() && page != null) return SheetUi(
-            loading = false, title = page.title, thumbnail = page.thumbnail, pageUrl = url, options = r.options, headers = page.headers,
-            durationSec = page.durationSec?.toLong() ?: -1, report = r.report,
-        )
+        if (r.options.isNotEmpty() && page != null) {
+            return SheetUi(
+                loading = false,
+                title = page.title,
+                thumbnail = page.thumbnail,
+                pageUrl = url,
+                options = r.options,
+                headers = page.headers,
+                durationSec = page.durationSec?.toLong() ?: -1,
+                report = r.report,
+            )
+        }
         // Fall back to the native site readers.
         val x = universal.extract(url)
         timing("native readers (${x?.options?.size ?: -1} options)")
         val report = r.report + "native readers → " + (x?.let { "${it.options.size} formats" } ?: "no result")
-        if (x != null && x.options.isNotEmpty()) return SheetUi(
-            loading = false, title = x.title, thumbnail = x.thumbnail, pageUrl = url, options = x.options, headers = x.headers,
-            durationSec = x.durationSec?.toLong() ?: -1, report = report,
-        )
+        if (x != null && x.options.isNotEmpty()) {
+            return SheetUi(
+                loading = false,
+                title = x.title,
+                thumbnail = x.thumbnail,
+                pageUrl = url,
+                options = x.options,
+                headers = x.headers,
+                durationSec = x.durationSec?.toLong() ?: -1,
+                report = report,
+            )
+        }
         return SheetUi(
-            loading = false, title = page?.title.orEmpty(), thumbnail = page?.thumbnail, pageUrl = url, report = report,
+            loading = false,
+            title = page?.title.orEmpty(),
+            thumbnail = page?.thumbnail,
+            pageUrl = url,
+            report = report,
             error = "No video found. Try opening the page in the browser and play the video.",
         )
     }

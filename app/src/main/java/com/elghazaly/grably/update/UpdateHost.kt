@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,7 +37,9 @@ import java.io.File
 /** Manual "Check for updates" trigger from Settings → About. */
 object UpdateManualCheck {
     var requested by mutableStateOf(0)
-    fun request() { requested++ }
+    fun request() {
+        requested++
+    }
 }
 
 private sealed interface UpdateUi {

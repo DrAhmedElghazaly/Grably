@@ -52,7 +52,10 @@ internal object AudioConverter {
         var codec: MediaCodec? = null
         try {
             val (_, format) = audioTrack(extractor, input.path)
-            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply { configure(format, null, null, 0); start() }
+            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply {
+                configure(format, null, null, 0)
+                start()
+            }
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var float = false
@@ -64,22 +67,34 @@ internal object AudioConverter {
                     val i = codec.dequeueInputBuffer(10_000)
                     if (i >= 0) {
                         val n = extractor.readSampleData(codec.getInputBuffer(i)!!, 0)
-                        if (n < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
-                        else { codec.queueInputBuffer(i, 0, n, extractor.sampleTime, 0); extractor.advance() }
+                        if (n < 0) {
+                            codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            codec.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
                     }
                 }
                 val o = codec.dequeueOutputBuffer(info, 10_000)
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) codec.outputFormat.let {
-                    channels = it.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    rate = it.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                    float = it.containsKey(MediaFormat.KEY_PCM_ENCODING) && it.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    codec.outputFormat.let {
+                        channels = it.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        rate = it.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        float = it.containsKey(MediaFormat.KEY_PCM_ENCODING) && it.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
+                    }
                 } else if (o >= 0) {
                     if (info.size > 0) {
-                        val buf = codec.getOutputBuffer(o)!!.apply { position(info.offset); limit(info.offset + info.size) }.order(ByteOrder.nativeOrder())
+                        val buf = codec.getOutputBuffer(o)!!.apply {
+                            position(info.offset)
+                            limit(info.offset + info.size)
+                        }.order(ByteOrder.nativeOrder())
                         val pcm = if (float) {
                             val f = buf.asFloatBuffer()
                             ShortArray(f.remaining()) { (f.get(it).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort() }
-                        } else buf.asShortBuffer().let { s -> ShortArray(s.remaining()).also { s.get(it) } }
+                        } else {
+                            buf.asShortBuffer().let { s -> ShortArray(s.remaining()).also { s.get(it) } }
+                        }
                         onPcm(pcm, rate, channels)
                     }
                     codec.releaseOutputBuffer(o, false)
@@ -102,7 +117,8 @@ internal object AudioConverter {
         output.outputStream().buffered(1 shl 16).use { out ->
             out.write(ByteArray(44))
             decode(input) { pcm, r, c ->
-                rate = r; channels = c
+                rate = r
+                channels = c
                 val b = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
                 b.asShortBuffer().put(pcm)
                 out.write(b.array())
@@ -110,14 +126,26 @@ internal object AudioConverter {
             }
         }
         if (bytes == 0L) throw IOException("No audio decoded")
-        RandomAccessFile(output, "rw").use { it.seek(0); it.write(wavHeader(rate, channels, bytes)) }
+        RandomAccessFile(output, "rw").use {
+            it.seek(0)
+            it.write(wavHeader(rate, channels, bytes))
+        }
     }
 
     internal fun wavHeader(rate: Int, channels: Int, dataBytes: Long): ByteArray = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
-        put("RIFF".toByteArray()); putInt((36 + dataBytes).coerceAtMost(0xFFFFFFFFL).toInt()); put("WAVE".toByteArray())
-        put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(channels.toShort()); putInt(rate)
-        putInt(rate * channels * 2); putShort((channels * 2).toShort()); putShort(16)
-        put("data".toByteArray()); putInt(dataBytes.coerceAtMost(0xFFFFFFFFL).toInt())
+        put("RIFF".toByteArray())
+        putInt((36 + dataBytes).coerceAtMost(0xFFFFFFFFL).toInt())
+        put("WAVE".toByteArray())
+        put("fmt ".toByteArray())
+        putInt(16)
+        putShort(1)
+        putShort(channels.toShort())
+        putInt(rate)
+        putInt(rate * channels * 2)
+        putShort((channels * 2).toShort())
+        putShort(16)
+        put("data".toByteArray())
+        putInt(dataBytes.coerceAtMost(0xFFFFFFFFL).toInt())
     }.array()
 
     // ---- FLAC: the phone's own FLAC encoder; its first output is the "fLaC" stream header ----
@@ -137,10 +165,15 @@ internal object AudioConverter {
                 while (true) {
                     val o = e.dequeueOutputBuffer(info, if (eos) 10_000 else 0)
                     // At the end, wait for the last frames (at most ~5 s), else take what's there.
-                    if (o == MediaCodec.INFO_TRY_AGAIN_LATER) { if (!eos || ++waits > 500) return else continue }
+                    if (o == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                        if (!eos || ++waits > 500) return else continue
+                    }
                     if (o < 0) continue
                     if (info.size > 0) {
-                        val buf = e.getOutputBuffer(o)!!.apply { position(info.offset); limit(info.offset + info.size) }
+                        val buf = e.getOutputBuffer(o)!!.apply {
+                            position(info.offset)
+                            limit(info.offset + info.size)
+                        }
                         val bytes = ByteArray(info.size).also { buf.get(it) }
                         // The codec-config buffer is the stream header ("fLaC" + STREAMINFO); a few encoders leave the marker out.
                         if (!wroteHeader && (bytes.size < 4 || String(bytes, 0, 4, Charsets.ISO_8859_1) != "fLaC")) out.write("fLaC".toByteArray())
@@ -156,7 +189,10 @@ internal object AudioConverter {
                 var at = 0
                 while (true) {
                     val i = e.dequeueInputBuffer(10_000)
-                    if (i < 0) { drain(false); continue }
+                    if (i < 0) {
+                        drain(false)
+                        continue
+                    }
                     val buf = e.getInputBuffer(i)!!
                     val n = minOf(buf.remaining(), pcm.size - at)
                     buf.put(pcm, at, n)
@@ -171,12 +207,18 @@ internal object AudioConverter {
             try {
                 decode(input) { pcm, r, c ->
                     if (encoder == null) {
-                        rate = r; channels = c
+                        rate = r
+                        channels = c
                         encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_FLAC).apply {
-                            configure(MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_FLAC, r, c).apply {
-                                setInteger(MediaFormat.KEY_FLAC_COMPRESSION_LEVEL, 5)
-                                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1 shl 16)
-                            }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                            configure(
+                                MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_FLAC, r, c).apply {
+                                    setInteger(MediaFormat.KEY_FLAC_COMPRESSION_LEVEL, 5)
+                                    setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1 shl 16)
+                                },
+                                null,
+                                null,
+                                MediaCodec.CONFIGURE_FLAG_ENCODE,
+                            )
                             start()
                         }
                     }
@@ -245,7 +287,8 @@ internal object AudioConverter {
         val len = payload + 7
         val p = (profile - 1).coerceIn(0, 3)
         return byteArrayOf(
-            0xFF.toByte(), 0xF1.toByte(),
+            0xFF.toByte(),
+            0xF1.toByte(),
             ((p shl 6) or (freqIndex shl 2) or (channels shr 2)).toByte(),
             (((channels and 3) shl 6) or (len shr 11)).toByte(),
             ((len shr 3) and 0xFF).toByte(),
@@ -254,8 +297,7 @@ internal object AudioConverter {
         )
     }
 
-    private fun sampleRateIndex(rate: Int) =
-        listOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350).indexOf(rate).takeIf { it >= 0 } ?: 4
+    private fun sampleRateIndex(rate: Int) = listOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350).indexOf(rate).takeIf { it >= 0 } ?: 4
 
     // ---- Opus: the WebM's Opus packets in an Ogg file (Android's muxer writes Ogg Opus) ----
 

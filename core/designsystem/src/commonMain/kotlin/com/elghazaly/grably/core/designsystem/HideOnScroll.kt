@@ -41,7 +41,10 @@ class HideOnScrollState internal constructor(private val scope: CoroutineScope) 
         scope.launch { anim.animateTo(to, tween(220)) }
     }
 
-    fun show() { run = 0f; animateTo(0f) }
+    fun show() {
+        run = 0f
+        animateTo(0f)
+    }
 
     val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -50,7 +53,7 @@ class HideOnScrollState internal constructor(private val scope: CoroutineScope) 
             // Reset the run when the direction changes.
             if ((dy > 0f) != (run > 0f)) run = 0f
             run += dy
-            if (abs(run) > Threshold) animateTo(if (run < 0f) -height.toFloat() else 0f)
+            if (abs(run) > THRESHOLD) animateTo(if (run < 0f) -height.toFloat() else 0f)
             return Offset.Zero
         }
 
@@ -62,7 +65,7 @@ class HideOnScrollState internal constructor(private val scope: CoroutineScope) 
     }
 
     private companion object {
-        const val Threshold = 12f
+        const val THRESHOLD = 12f
     }
 }
 

@@ -58,10 +58,15 @@ fun BrandTile(nameOrUrl: String, modifier: Modifier = Modifier, size: Dp = 52.dp
             .background(spec?.background ?: MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
-        if (spec?.icon != null) Icon(spec.icon, null, tint = spec.tint, modifier = Modifier.size(size * 0.5f))
-        else Text(
-            label.trim().take(1).uppercase(), color = spec?.tint ?: MaterialTheme.colorScheme.onPrimaryContainer,
-            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-        )
+        if (spec?.icon != null) {
+            Icon(spec.icon, null, tint = spec.tint, modifier = Modifier.size(size * 0.5f))
+        } else {
+            Text(
+                label.trim().take(1).uppercase(),
+                color = spec?.tint ?: MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
     }
 }

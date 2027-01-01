@@ -144,8 +144,15 @@ internal class LibraryRepositoryImpl(
         media.forEach { f ->
             val ext = f.extension.lowercase()
             val mime = when (ext) {
-                "m4a", "aac" -> "audio/mp4"; "mp3" -> "audio/mpeg"; "opus", "ogg" -> "audio/ogg"; "wav" -> "audio/wav"
-                "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "ts" -> "video/mp2t"; "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"
+                "m4a", "aac" -> "audio/mp4"
+                "mp3" -> "audio/mpeg"
+                "opus", "ogg" -> "audio/ogg"
+                "wav" -> "audio/wav"
+                "webm" -> "video/webm"
+                "mkv" -> "video/x-matroska"
+                "ts" -> "video/mp2t"
+                "jpg", "jpeg" -> "image/jpeg"
+                "png" -> "image/png"
                 else -> "video/mp4"
             }
             // File names look like "Title(720p).mp4": split the quality back out.
@@ -168,8 +175,7 @@ internal class LibraryRepositoryImpl(
 
     override suspend fun savePosition(id: Long, positionMs: Long) = dao.updatePosition(id, positionMs)
 
-    override suspend fun addLocalFile(task: com.elghazaly.grably.core.model.DownloadTask) =
-        dao.insert(task.asEntity())
+    override suspend fun addLocalFile(task: com.elghazaly.grably.core.model.DownloadTask) = dao.insert(task.asEntity())
 
     companion object {
         private val MEDIA_EXT = setOf("mp4", "m4a", "mp3", "webm", "mkv", "mov", "3gp", "aac", "opus", "ogg", "wav", "ts", "jpg", "jpeg", "png")

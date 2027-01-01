@@ -2,10 +2,10 @@ package com.elghazaly.grably.core.data
 
 import android.content.ContentResolver
 import android.content.ContentUris
-import android.media.MediaScannerConnection
 import android.content.Context
 import android.database.ContentObserver
 import android.database.Cursor
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,8 +27,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 import java.io.File
+import kotlin.coroutines.resume
 
 /**
  * Reads images, videos and audio from the MediaStore Files table, newest first, in pages: the first page is small so the
@@ -72,7 +72,11 @@ internal class MediaStoreGalleryRepository(context: Context) : GalleryRepository
             while (true) {
                 ensureActive()
                 // No permission (SecurityException) or a provider error ends the list where it is.
-                val page = try { queryPage(offset, pageSize, names) } catch (e: RuntimeException) { emptyList<GalleryMedia>() to true }
+                val page = try {
+                    queryPage(offset, pageSize, names)
+                } catch (e: RuntimeException) {
+                    emptyList<GalleryMedia>() to true
+                }
                 ensureActive()
                 all.addAll(page.first)
                 val done = page.second || page.first.size < pageSize
@@ -144,8 +148,11 @@ internal class MediaStoreGalleryRepository(context: Context) : GalleryRepository
     }
 
     private fun query(offset: Int, limit: Int, expression: Boolean): Cursor? {
-        val sort = if (expression) "COALESCE($DATE_TAKEN, ${MediaStore.MediaColumns.DATE_MODIFIED} * 1000) DESC, ${MediaStore.MediaColumns._ID} DESC"
-        else "$DATE_TAKEN DESC, ${MediaStore.MediaColumns._ID} DESC"
+        val sort = if (expression) {
+            "COALESCE($DATE_TAKEN, ${MediaStore.MediaColumns.DATE_MODIFIED} * 1000) DESC, ${MediaStore.MediaColumns._ID} DESC"
+        } else {
+            "$DATE_TAKEN DESC, ${MediaStore.MediaColumns._ID} DESC"
+        }
         val uri: Uri = MediaStore.Files.getContentUri("external")
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val args = Bundle().apply {
@@ -174,8 +181,11 @@ internal class MediaStoreGalleryRepository(context: Context) : GalleryRepository
 
     private fun idByPath(path: String): Long? = runCatching {
         resolver.query(
-            MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DATA} = ?", arrayOf(path), null,
+            MediaStore.Files.getContentUri("external"),
+            arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.DATA} = ?",
+            arrayOf(path),
+            null,
         )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
     }.getOrNull()
 
@@ -186,6 +196,7 @@ internal class MediaStoreGalleryRepository(context: Context) : GalleryRepository
     private companion object {
         const val FIRST_PAGE = 120
         const val PAGE = 600
+
         // The Files table has these columns on every supported version, even before the constants were public.
         const val DATE_TAKEN = "datetaken"
         const val DURATION = "duration"
@@ -195,6 +206,7 @@ internal class MediaStoreGalleryRepository(context: Context) : GalleryRepository
         const val ARTIST = "artist"
         val SELECTION = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, " +
             "${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO}) AND ${MediaStore.MediaColumns.SIZE} > 0"
+
         @Suppress("DEPRECATION")
         val PROJECTION = arrayOf(
             MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.MIME_TYPE, DATE_TAKEN,

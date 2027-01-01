@@ -10,9 +10,8 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class Vp9ConfigTest {
-    private fun vp9(width: Int, height: Int, fps: Float = 30f, codecs: String? = null, color: ColorInfo? = null) =
-        Format.Builder().setSampleMimeType(MimeTypes.VIDEO_VP9).setWidth(width).setHeight(height).setFrameRate(fps)
-            .setCodecs(codecs).setColorInfo(color).build()
+    private fun vp9(width: Int, height: Int, fps: Float = 30f, codecs: String? = null, color: ColorInfo? = null) = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_VP9).setWidth(width).setHeight(height).setFrameRate(fps)
+        .setCodecs(codecs).setColorInfo(color).build()
 
     @Test
     fun youtube4kWithoutCodecPrivateGetsAnSdrConfig() {
@@ -29,13 +28,17 @@ class Vp9ConfigTest {
         assertEquals(2, c[4].toInt())
         assertEquals(51, c[5].toInt()) // 4K60 is level 5.1
         assertEquals(0xA2, c[6].toInt() and 0xFF)
-        assertEquals(9, c[7].toInt()); assertEquals(16, c[8].toInt()); assertEquals(9, c[9].toInt())
+        assertEquals(9, c[7].toInt())
+        assertEquals(16, c[8].toInt())
+        assertEquals(9, c[9].toInt())
     }
 
     @Test
     fun codecStringWinsAndOtherFormatsAreUntouched() {
         val c = Vp9Config.vpcC(vp9(1920, 1080, codecs = "vp09.00.40.08"))
-        assertEquals(0, c[4].toInt()); assertEquals(40, c[5].toInt()); assertEquals(0x82, c[6].toInt() and 0xFF)
+        assertEquals(0, c[4].toInt())
+        assertEquals(40, c[5].toInt())
+        assertEquals(0x82, c[6].toInt() and 0xFF)
         val avc = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H264).build()
         assertSame(avc, Vp9Config.ensure(avc))
         val withCsd = vp9(1280, 720).buildUpon().setInitializationData(listOf(byteArrayOf(9))).build()

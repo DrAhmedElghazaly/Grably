@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-
 // Release signing: CI passes RELEASE_* as environment variables; locally they come from local.properties.
 val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
@@ -98,7 +97,7 @@ dependencies {
     implementation(libs.koin.androidx.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-        implementation(libs.okhttp)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

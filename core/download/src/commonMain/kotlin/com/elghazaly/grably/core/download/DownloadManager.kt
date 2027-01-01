@@ -23,8 +23,10 @@ interface DownloadManager {
     fun resume(id: Long)
     fun pauseAll()
     fun resumeAll()
+
     /** Stops a task and moves it (and any partial file) to the recycle bin. */
     suspend fun remove(ids: List<Long>)
+
     /** Re-schedules after settings or network changes. */
     fun reschedule()
     fun start()

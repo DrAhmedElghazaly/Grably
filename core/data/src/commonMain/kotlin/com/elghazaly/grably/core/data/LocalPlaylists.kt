@@ -19,6 +19,7 @@ interface LocalPlaylistRepository {
     suspend fun create(name: String, isMusic: Boolean, source: String? = null): Long
     suspend fun rename(id: Long, name: String)
     suspend fun delete(id: Long)
+
     /** False when it was already in the playlist. */
     suspend fun add(id: Long, item: MediaItem): Boolean
     suspend fun remove(entryId: Long)
@@ -39,23 +40,46 @@ internal class LocalPlaylistRepositoryImpl(private val dao: LocalPlaylistDao, pr
     override fun playlist(id: Long): Flow<LocalPlaylist?> = combine(dao.observePlaylist(id), dao.observeItems(id)) { p, items -> p?.asModel(items) }
 
     override fun entries(id: Long): Flow<List<LocalPlaylistEntry>> = dao.observeItems(id).map { list ->
-        list.map { LocalPlaylistEntry(it.id, MediaItem(url = it.url, title = it.title, thumbnail = it.thumbnail, uploader = it.uploader.orEmpty(), durationSec = it.durationSec)) }
+        list.map {
+            LocalPlaylistEntry(
+                it.id,
+                MediaItem(url = it.url, title = it.title, thumbnail = it.thumbnail, uploader = it.uploader.orEmpty(), durationSec = it.durationSec),
+            )
+        }
     }
 
-    override suspend fun create(name: String, isMusic: Boolean, source: String?): Long =
-        dao.insertPlaylist(LocalPlaylistEntity(name = name.trim().ifBlank { if (isMusic) "My songs" else "My videos" }, isMusic = isMusic,
-            createdAt = System.currentTimeMillis(), source = source))
+    override suspend fun create(name: String, isMusic: Boolean, source: String?): Long = dao.insertPlaylist(
+        LocalPlaylistEntity(
+            name = name.trim().ifBlank { if (isMusic) "My songs" else "My videos" },
+            isMusic = isMusic,
+            createdAt = System.currentTimeMillis(),
+            source = source,
+        ),
+    )
 
-    override suspend fun rename(id: Long, name: String) { if (name.isNotBlank()) dao.rename(id, name.trim()) }
+    override suspend fun rename(id: Long, name: String) {
+        if (name.isNotBlank()) dao.rename(id, name.trim())
+    }
 
-    override suspend fun delete(id: Long) { dao.deleteItemsOf(id); dao.deletePlaylist(id) }
+    override suspend fun delete(id: Long) {
+        dao.deleteItemsOf(id)
+        dao.deletePlaylist(id)
+    }
 
     override suspend fun add(id: Long, item: MediaItem): Boolean {
         if (dao.contains(id, item.url) > 0) return false
-        dao.insertItem(LocalPlaylistItemEntity(
-            playlistId = id, position = dao.nextPosition(id), url = item.url, title = item.title, thumbnail = item.thumbnail,
-            uploader = item.uploader.ifBlank { null }, durationSec = item.durationSec, addedAt = System.currentTimeMillis(),
-        ))
+        dao.insertItem(
+            LocalPlaylistItemEntity(
+                playlistId = id,
+                position = dao.nextPosition(id),
+                url = item.url,
+                title = item.title,
+                thumbnail = item.thumbnail,
+                uploader = item.uploader.ifBlank { null },
+                durationSec = item.durationSec,
+                addedAt = System.currentTimeMillis(),
+            ),
+        )
         return true
     }
 
@@ -77,6 +101,5 @@ internal class LocalPlaylistRepositoryImpl(private val dao: LocalPlaylistDao, pr
         return id
     }
 
-    private fun LocalPlaylistEntity.asModel(items: List<LocalPlaylistItemEntity>) =
-        LocalPlaylist(id, name, isMusic, items.size, items.mapNotNull { it.thumbnail }.take(4), source, createdAt)
+    private fun LocalPlaylistEntity.asModel(items: List<LocalPlaylistItemEntity>) = LocalPlaylist(id, name, isMusic, items.size, items.mapNotNull { it.thumbnail }.take(4), source, createdAt)
 }

@@ -46,7 +46,10 @@ internal object InPlaceMp4Merge {
     fun merge(video: File, audio: File): Boolean {
         if (marker(video).exists()) {
             // A merge was killed half way; the parts are partly consumed. Drop them so a retry downloads again.
-            listOf(video, audio).forEach { it.delete(); ChunkState.stateFile(it).delete() }
+            listOf(video, audio).forEach {
+                it.delete()
+                ChunkState.stateFile(it).delete()
+            }
             marker(video).delete()
             throw IOException("Processing was interrupted. Tap retry to download the video again")
         }
@@ -64,19 +67,29 @@ internal object InPlaceMp4Merge {
             RandomAccessFile(video, "r").use { raf -> if (!readFragments(raf, vInit, vTrack) { _, _ -> 0L }) return false }
             val pieces = ArrayList<Piece>()
             RandomAccessFile(audio, "r").use { raf ->
-                if (!readFragments(raf, aInit, null) { moof, range -> pieces += Piece(moof, range.first, range.last - range.first); 0L }) return false
+                if (!readFragments(raf, aInit, null) { moof, range ->
+                        pieces += Piece(moof, range.first, range.last - range.first)
+                        0L
+                    }
+                ) {
+                    return false
+                }
             }
             if (pieces.isEmpty() || vTrack.sampleCount == 0) return false
             val audioBytes = pieces.sumOf { it.length }
             val destination = HashMap<Long, Long>(pieces.size * 2)
             var at = videoEnd + 16
-            for (p in pieces.asReversed()) { destination[p.start] = at; at += p.length }
+            for (p in pieces.asReversed()) {
+                destination[p.start] = at
+                at += p.length
+            }
             RandomAccessFile(audio, "r").use { raf ->
                 readFragments(raf, aInit, aTrack) { _, range -> destination.getValue(range.first) - range.first }
             }
             vTrack.mediaStartVu = vInit.mediaStartVu
             aTrack.mediaStartVu = aInit.mediaStartVu
-            vTrack.end(); aTrack.end()
+            vTrack.end()
+            aTrack.end()
 
             // From here on the parts are consumed.
             marker(video).writeText("1")
@@ -127,13 +140,17 @@ internal object InPlaceMp4Merge {
                     body.put("isom".toByteArray()).putInt(0x200)
                     var i = 0
                     while (body.hasRemaining()) body.put(brands[i++ % brands.size].toByteArray())
-                    raf.seek(box.body); raf.write(body.array())
+                    raf.seek(box.body)
+                    raf.write(body.array())
                 }
                 else -> {
                     raf.seek(box.start + 4)
                     raf.write("free".toByteArray())
                     // FFmpeg-based players treat a free box holding an mvhd as the moov, so blank the old one.
-                    if (box.type == "moov") { raf.seek(box.body); raf.write(ByteArray((box.end - box.body).toInt())) }
+                    if (box.type == "moov") {
+                        raf.seek(box.body)
+                        raf.write(ByteArray((box.end - box.body).toInt()))
+                    }
                 }
             }
         }
@@ -149,7 +166,11 @@ internal object InPlaceMp4Merge {
             var size = b.getInt(0).toLong() and 0xFFFFFFFFL
             val type = String(header, 4, 4, Charsets.ISO_8859_1)
             var body = p + 8
-            if (size == 1L) { raf.readFully(header, 8, 8); size = b.getLong(8); body = p + 16 }
+            if (size == 1L) {
+                raf.readFully(header, 8, 8)
+                size = b.getLong(8)
+                body = p + 16
+            }
             if (size == 0L) size = to - p
             if (size < body - p || p + size > to) throw IOException("Broken box $type")
             yield(BoxRef(type, p, body, p + size))
@@ -177,7 +198,8 @@ internal object InPlaceMp4Merge {
         if (top.firstOrNull()?.type != "ftyp") return null
         val moov = top.firstOrNull { it.type == "moov" } ?: return null
         val bytes = ByteArray((moov.end - moov.body).toInt())
-        raf.seek(moov.body); raf.readFully(bytes)
+        raf.seek(moov.body)
+        raf.readFully(bytes)
         val d = ByteBuffer.wrap(bytes)
         val traks = children(d, 0, bytes.size).filter { it.first == "trak" }
         if (traks.size != 1) return null
@@ -226,7 +248,8 @@ internal object InPlaceMp4Merge {
         for (box in boxes(raf, 0, raf.length())) {
             if (box.type != "moof") continue
             val bytes = ByteArray((box.end - box.body).toInt())
-            raf.seek(box.body); raf.readFully(bytes)
+            raf.seek(box.body)
+            raf.readFully(bytes)
             val d = ByteBuffer.wrap(bytes)
             val trafs = children(d, 0, bytes.size).filter { it.first == "traf" }
             if (trafs.size != 1) return false
@@ -266,7 +289,10 @@ internal object InPlaceMp4Merge {
                     if (rf and 0x800 != 0) r += 4
                 }
                 dataPos = start + size
-                if (count > 0) { lo = minOf(lo, start); hi = maxOf(hi, start + size) }
+                if (count > 0) {
+                    lo = minOf(lo, start)
+                    hi = maxOf(hi, start + size)
+                }
                 Triple(rs, start, firstFlags)
             }
             if (lo == Long.MAX_VALUE) continue
@@ -280,7 +306,13 @@ internal object InPlaceMp4Merge {
                 for (i in 0 until count) {
                     val duration = if (rf and 0x100 != 0) d.getInt(r).also { r += 4 } else defDuration
                     val size = if (rf and 0x200 != 0) d.getInt(r).also { r += 4 } else defSize
-                    val flags = if (rf and 0x400 != 0) d.getInt(r).also { r += 4 } else if (i == 0 && firstFlags != null) firstFlags else defFlags
+                    val flags = if (rf and 0x400 != 0) {
+                        d.getInt(r).also { r += 4 }
+                    } else if (i == 0 && firstFlags != null) {
+                        firstFlags
+                    } else {
+                        defFlags
+                    }
                     val cto = if (rf and 0x800 != 0) d.getInt(r).also { r += 4 } else 0
                     track.sample(size, flags and 0x10000 == 0)
                     track.duration(duration)

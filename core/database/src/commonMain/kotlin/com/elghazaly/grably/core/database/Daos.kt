@@ -59,7 +59,9 @@ interface DownloadDao {
     @Query("UPDATE downloads SET downloadedBytes = :video, audioDownloadedBytes = :audio WHERE id = :id")
     suspend fun updateProgress(id: Long, video: Long, audio: Long)
 
-    @Query("UPDATE downloads SET downloadedBytes = :video, audioDownloadedBytes = :audio, totalBytes = :videoTotal, audioTotalBytes = :audioTotal WHERE id = :id")
+    @Query(
+        "UPDATE downloads SET downloadedBytes = :video, audioDownloadedBytes = :audio, totalBytes = :videoTotal, audioTotalBytes = :audioTotal WHERE id = :id",
+    )
     suspend fun updateTransfer(id: Long, video: Long, audio: Long, videoTotal: Long, audioTotal: Long)
 
     @Query("UPDATE downloads SET status = :status, error = :error WHERE id = :id")

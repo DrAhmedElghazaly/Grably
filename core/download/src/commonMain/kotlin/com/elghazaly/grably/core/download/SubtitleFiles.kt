@@ -31,8 +31,7 @@ internal object SubtitleFiles {
     }
 
     /** "Title(720p).mp4" + "en" → "Title(720p).en.srt" (players pick it up by name, language tag included). */
-    fun nameFor(videoName: String, language: String): String =
-        videoName.substringBeforeLast('.') + "." + language.replace(Regex("[^A-Za-z0-9-]"), "") + ".srt"
+    fun nameFor(videoName: String, language: String): String = videoName.substringBeforeLast('.') + "." + language.replace(Regex("[^A-Za-z0-9-]"), "") + ".srt"
 
     private val timing = Regex("""^\s*((?:\d+:)?\d{1,2}:\d{2}\.\d{3})\s+-->\s+((?:\d+:)?\d{1,2}:\d{2}\.\d{3})""")
     private val tags = Regex("""<[^>]*>""")
@@ -58,7 +57,10 @@ internal object SubtitleFiles {
         var n = 0
         var previous: List<String> = emptyList()
         for (c in cues) {
-            if (c.end - c.start < 50) { previous = c.lines; continue }
+            if (c.end - c.start < 50) {
+                previous = c.lines
+                continue
+            }
             // Rolling captions: a cue starting with the last cue's text only adds its new line.
             val fresh = c.lines.dropWhile { it in previous }.ifEmpty { if (c.lines == previous) emptyList() else c.lines }
             previous = c.lines

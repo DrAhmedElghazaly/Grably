@@ -38,12 +38,16 @@ data class FoundPage(
  * reads Open Graph tags, inline JSON players and direct media links.
  */
 class WebMediaFinder(private val client: OkHttpClient) {
-    private val POST = Regex("""reddit\.com/r/([A-Za-z0-9_]+)/comments/([a-z0-9]+)""")
-
+    private val redditPost = Regex("""reddit\.com/r/([A-Za-z0-9_]+)/comments/([a-z0-9]+)""")
 
     suspend fun find(pageUrl: String): FoundPage? = withContext(Dispatchers.IO) {
         if (DIRECT_MEDIA.containsMatchIn(pageUrl.substringBefore('?'))) {
-            return@withContext FoundPage(pageUrl.substringAfterLast('/').substringBefore('?'), null, pageUrl, listOf(FoundMedia(pageUrl, mimeFor(pageUrl))))
+            return@withContext FoundPage(
+                pageUrl.substringAfterLast('/').substringBefore('?'),
+                null,
+                pageUrl,
+                listOf(FoundMedia(pageUrl, mimeFor(pageUrl))),
+            )
         }
         twitter(pageUrl)?.let { return@withContext it }
         reddit(pageUrl)?.let { return@withContext it }
@@ -72,11 +76,29 @@ class WebMediaFinder(private val client: OkHttpClient) {
         if (PageMediaParser.tikTokGone(html)) return FoundPage("TikTok video", null, pageUrl, emptyList(), gone = true)
         PageMediaParser.parse(html, pageUrl)?.let { pm ->
             if (pm.photos.isNotEmpty()) {
-                return FoundPage(pm.title ?: "Photos", pm.thumbnail, pageUrl, emptyList(), mapOf("Referer" to pageUrl), pm.durationSec,
-                    photos = pm.photos, music = pm.music)
+                return FoundPage(
+                    pm.title ?: "Photos",
+                    pm.thumbnail,
+                    pageUrl,
+                    emptyList(),
+                    mapOf("Referer" to pageUrl),
+                    pm.durationSec,
+                    photos = pm.photos,
+                    music = pm.music,
+                )
             }
             val real = pm.candidates.filterNot { isSiteAsset(it.url) }
-            if (real.isNotEmpty()) return FoundPage(pm.title ?: "video", pm.thumbnail, pageUrl, emptyList(), mapOf("Referer" to pageUrl), pm.durationSec, real)
+            if (real.isNotEmpty()) {
+                return FoundPage(
+                    pm.title ?: "video",
+                    pm.thumbnail,
+                    pageUrl,
+                    emptyList(),
+                    mapOf("Referer" to pageUrl),
+                    pm.durationSec,
+                    real,
+                )
+            }
         }
         val title = meta(html, "og:title") ?: Regex("<title[^>]*>([^<]*)</title>", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.trim()
             ?: "video"
@@ -101,7 +123,10 @@ class WebMediaFinder(private val client: OkHttpClient) {
         // Open Graph & twitter cards
         listOf("og:video:secure_url", "og:video:url", "og:video", "twitter:player:stream").forEach { add(meta(html, it)) }
         // <video>/<source> tags
-        Regex("""<(?:video|source)[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE).findAll(html).forEach { add(absolutize(it.groupValues[1], pageUrl)) }
+        Regex(
+            """<(?:video|source)[^>]+src=["']([^"']+)["']""",
+            RegexOption.IGNORE_CASE,
+        ).findAll(html).forEach { add(absolutize(it.groupValues[1], pageUrl)) }
         // Common player configs: {"hls": "...m3u8"}, file: "...", setVideoHLS('...'), sources: [{src: ...}]
         Regex("""https?:\\?/\\?/[^"'\s<>]+?\.m3u8(?:\?[^"'\s<>]*)?""").findAll(html).take(10).forEach { add(it.value) }
         if (media.isEmpty()) {
@@ -120,7 +145,7 @@ class WebMediaFinder(private val client: OkHttpClient) {
         if (!(host == "redd.it" || host == "v.redd.it" || host == "reddit.com" || host.endsWith(".reddit.com"))) return null
         if (host == "v.redd.it") return redditVideo(pageUrl.trimEnd('/').substringAfterLast('/'), "Reddit video", pageUrl)
         // Share links (/r/sub/s/abc, redd.it/abc) redirect to the post.
-        val post = POST.find(pageUrl) ?: runCatching { resolve(pageUrl) }.getOrNull()?.let { POST.find(it) } ?: return null
+        val post = redditPost.find(pageUrl) ?: runCatching { resolve(pageUrl) }.getOrNull()?.let { redditPost.find(it) } ?: return null
         val (sub, id) = post.destructured
         val embed = runCatching { get("https://embed.reddit.com/r/$sub/comments/$id/", MOBILE_UA).body }.getOrNull() ?: return null
         val video = Regex("""v\.redd\.it/([a-z0-9]+)""").find(embed)?.groupValues?.get(1) ?: return null
@@ -129,7 +154,10 @@ class WebMediaFinder(private val client: OkHttpClient) {
     }
 
     private fun redditVideo(id: String, title: String, pageUrl: String) = FoundPage(
-        title = title, thumbnail = null, pageUrl = pageUrl, media = emptyList(),
+        title = title,
+        thumbnail = null,
+        pageUrl = pageUrl,
+        media = emptyList(),
         headers = mapOf("User-Agent" to MOBILE_UA),
         declared = listOf(StreamCandidate("https://v.redd.it/$id/HLSPlaylist.m3u8")),
     )
@@ -214,8 +242,7 @@ class WebMediaFinder(private val client: OkHttpClient) {
             ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']$p["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
     }
 
-    private fun jsonString(html: String, key: String): String? =
-        Regex(""""${Regex.escape(key)}"\s*:\s*"([^"]+)"""").find(html)?.groupValues?.get(1)
+    private fun jsonString(html: String, key: String): String? = Regex(""""${Regex.escape(key)}"\s*:\s*"([^"]+)"""").find(html)?.groupValues?.get(1)
 
     private fun absolutize(u: String, base: String) = runCatching { java.net.URI(base).resolve(u).toString() }.getOrDefault(u)
 
@@ -237,7 +264,10 @@ class WebMediaFinder(private val client: OkHttpClient) {
             .replace(Regex("""\\u([0-9a-fA-F]{4})""")) { it.groupValues[1].toInt(16).toChar().toString() }
             .replace("&amp;", "&")
 
-        fun decodeEntities(s: String) = s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&nbsp;", " ")
+        fun decodeEntities(s: String) = s.replace(
+            "&amp;",
+            "&",
+        ).replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&nbsp;", " ")
             .replace("&lt;", "<").replace("&gt;", ">").replace(Regex("&#(\\d+);")) { it.groupValues[1].toInt().toChar().toString() }
 
         fun mimeFor(url: String): String {
@@ -260,9 +290,18 @@ class WebMediaFinder(private val client: OkHttpClient) {
         }
 
         fun extFor(mime: String) = when (mime) {
-            "audio/mp4" -> "m4a"; "audio/mpeg" -> "mp3"; "audio/ogg" -> "ogg"; "audio/wav" -> "wav"
-            "video/webm" -> "webm"; "video/x-matroska" -> "mkv"; "video/quicktime" -> "mov"; "video/3gpp" -> "3gp"
-            "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/gif" -> "gif"; "image/webp" -> "webp"
+            "audio/mp4" -> "m4a"
+            "audio/mpeg" -> "mp3"
+            "audio/ogg" -> "ogg"
+            "audio/wav" -> "wav"
+            "video/webm" -> "webm"
+            "video/x-matroska" -> "mkv"
+            "video/quicktime" -> "mov"
+            "video/3gpp" -> "3gp"
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/gif" -> "gif"
+            "image/webp" -> "webp"
             else -> "mp4"
         }
     }

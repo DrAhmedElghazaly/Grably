@@ -40,7 +40,12 @@ class InstagramReaderTest {
     fun readsEveryCarouselItemAtTheBiggestSize() {
         val kids = org.json.JSONArray()
             .put(JSONObject().put("node", JSONObject().put("is_video", false).put("display_resources", res(640, 1080, 750))))
-            .put(JSONObject().put("node", JSONObject().put("is_video", true).put("video_url", "https://cdn/k.mp4").put("display_url", "https://cdn/k.jpg")))
+            .put(
+                JSONObject().put(
+                    "node",
+                    JSONObject().put("is_video", true).put("video_url", "https://cdn/k.mp4").put("display_url", "https://cdn/k.jpg"),
+                ),
+            )
         val media = JSONObject().put("__typename", "GraphSidecar").put("edge_sidecar_to_children", JSONObject().put("edges", kids))
         val post = InstagramReader.parseEmbed(page(media))!!
         assertEquals(listOf("https://cdn/1080.jpg", "https://cdn/k.mp4"), post.items.map { it.url })

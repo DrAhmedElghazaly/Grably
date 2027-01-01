@@ -64,7 +64,9 @@ class DownloadSheetController {
 
     fun open(item: MediaItem, audioOnly: Boolean = false) = open(item.url, item, audioOnly = audioOnly)
 
-    fun openPlaylist(target: SheetTarget.Playlist) { _target.value = target }
+    fun openPlaylist(target: SheetTarget.Playlist) {
+        _target.value = target
+    }
 
     fun openDirect(target: SheetTarget) {
         _target.value = target

@@ -4,12 +4,22 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Accent palettes the user can pick in Settings → Appearance. */
 enum class ThemeAccent(val label: String) {
-    MONOCHROME("No color"), MINT("Mint"), OCEAN("Ocean"), VIOLET("Violet"), SUNSET("Sunset"), ROSE("Rose"), LIME("Lime"), GOLD("Gold")
+    MONOCHROME("No color"),
+    MINT("Mint"),
+    OCEAN("Ocean"),
+    VIOLET("Violet"),
+    SUNSET("Sunset"),
+    ROSE("Rose"),
+    LIME("Lime"),
+    GOLD("Gold"),
 }
 
 /** What the player does when a video ends (Settings → Player, and the player's own mode menu). */
 enum class VideoEndMode(val label: String) {
-    REPEAT_ALL("Play the next video"), AUTOPLAY_OFF("Stop"), REPEAT_ONE("Repeat the video"), SHUFFLE("Play a random video")
+    REPEAT_ALL("Play the next video"),
+    AUTOPLAY_OFF("Stop"),
+    REPEAT_ONE("Repeat the video"),
+    SHUFFLE("Play a random video"),
 }
 
 data class AppSettings(
@@ -75,7 +85,6 @@ data class AppSettings(
     /** The "Trending now" row on the Download tab's home page (off unless turned on in Settings). */
     val showTrending: Boolean = false,
     val onboarded: Boolean = false,
-    /** Crash reports + anonymous usage stats (official builds only). */
     /** How captions look in the players. */
     val captionStyle: CaptionStyle = CaptionStyle(),
 )
@@ -152,6 +161,7 @@ data class PlayHistoryEntry(
 ) {
     /** The online video this entry is about ("web:" / "music:" prefixes removed); null for files. */
     val pageUrl: String? get() = key.removePrefix("web:").removePrefix("music:").takeIf { it.startsWith("http") }
+
     /** How far it was watched, 0..1 (0 when the length isn't known). */
     val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }

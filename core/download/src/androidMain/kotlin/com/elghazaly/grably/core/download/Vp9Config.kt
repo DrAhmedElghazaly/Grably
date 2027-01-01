@@ -29,9 +29,22 @@ internal object Vp9Config {
         val level = parts?.getOrNull(2)?.toIntOrNull() ?: levelFor(format.width, format.height, format.frameRate)
         val fullRange = color?.colorRange == C.COLOR_RANGE_FULL
         // ISO/IEC 23001-8 codes; BT.709 unless the stream says otherwise.
-        val primaries = when (color?.colorSpace) { C.COLOR_SPACE_BT2020 -> 9; C.COLOR_SPACE_BT601 -> 6; else -> 1 }
-        val transfer = when (color?.colorTransfer) { C.COLOR_TRANSFER_ST2084 -> 16; C.COLOR_TRANSFER_HLG -> 18; C.COLOR_TRANSFER_SDR -> 1; else -> 1 }
-        val matrix = when (color?.colorSpace) { C.COLOR_SPACE_BT2020 -> 9; C.COLOR_SPACE_BT601 -> 6; else -> 1 }
+        val primaries = when (color?.colorSpace) {
+            C.COLOR_SPACE_BT2020 -> 9
+            C.COLOR_SPACE_BT601 -> 6
+            else -> 1
+        }
+        val transfer = when (color?.colorTransfer) {
+            C.COLOR_TRANSFER_ST2084 -> 16
+            C.COLOR_TRANSFER_HLG -> 18
+            C.COLOR_TRANSFER_SDR -> 1
+            else -> 1
+        }
+        val matrix = when (color?.colorSpace) {
+            C.COLOR_SPACE_BT2020 -> 9
+            C.COLOR_SPACE_BT601 -> 6
+            else -> 1
+        }
         // Chroma 1 = 4:2:0 co-located with luma (what VP9 encoders, YouTube's included, produce).
         val chroma = 1
         return byteArrayOf(
@@ -39,7 +52,7 @@ internal object Vp9Config {
             profile.toByte(), level.toByte(),
             ((bitDepth shl 4) or (chroma shl 1) or (if (fullRange) 1 else 0)).toByte(),
             primaries.toByte(), transfer.toByte(), matrix.toByte(),
-            0, 0, // no codec initialization data
+            0, 0,
         )
     }
 
@@ -54,8 +67,20 @@ internal object Vp9Config {
             samples <= 552_960 -> 30
             samples <= 983_040 -> 31
             samples <= 2_228_224 -> if (rate <= 83_558_400) 40 else 41
-            samples <= 8_912_896 -> if (rate <= 311_951_360) 50 else if (rate <= 588_251_136) 51 else 52
-            else -> if (rate <= 1_176_502_272) 60 else if (rate <= 4_706_009_088) 61 else 62
+            samples <= 8_912_896 -> if (rate <= 311_951_360) {
+                50
+            } else if (rate <= 588_251_136) {
+                51
+            } else {
+                52
+            }
+            else -> if (rate <= 1_176_502_272) {
+                60
+            } else if (rate <= 4_706_009_088) {
+                61
+            } else {
+                62
+            }
         }
     }
 }

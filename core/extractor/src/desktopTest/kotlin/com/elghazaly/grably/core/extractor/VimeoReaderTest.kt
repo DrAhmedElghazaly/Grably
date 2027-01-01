@@ -18,9 +18,12 @@ class VimeoReaderTest {
 
     @Test
     fun configGivesHlsTitleAndLength() {
-        val json = JSONObject("""{"request":{"files":{"dash":{},"progressive":[],"hls":{"default_cdn":"fastly_skyfire",
+        val json =
+            JSONObject(
+                """{"request":{"files":{"dash":{},"progressive":[],"hls":{"default_cdn":"fastly_skyfire",
             "cdns":{"akfire_interconnect_quic":{"url":"https://a/master.m3u8"},"fastly_skyfire":{"url":"https://f/master.m3u8"}}}}},
-            "video":{"title":"The New Vimeo Player","duration":62,"thumbs":{"640":"https://i/640.jpg","base":"https://i/base"}}}""")
+            "video":{"title":"The New Vimeo Player","duration":62,"thumbs":{"640":"https://i/640.jpg","base":"https://i/base"}}}""",
+            )
         val m = VimeoReader.parse(json)!!
         assertEquals("https://f/master.m3u8", m.hlsUrl)
         assertEquals("The New Vimeo Player", m.title)

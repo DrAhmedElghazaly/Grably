@@ -62,7 +62,15 @@ object InstagramReader {
         val owner = m.optJSONObject("user")?.optString("username")?.takeIf { it.isNotBlank() }
         val caption = m.optJSONObject("caption")?.optString("text")?.lineSequence()?.firstOrNull { it.isNotBlank() }?.take(80)
         val children = m.optJSONArray("carousel_media")
-        val nodes = if (children != null && children.length() > 0) (0 until children.length()).mapNotNull { children.optJSONObject(it) } else listOf(m)
+        val nodes = if (children != null && children.length() > 0) {
+            (0 until children.length()).mapNotNull {
+                children.optJSONObject(
+                    it,
+                )
+            }
+        } else {
+            listOf(m)
+        }
         val items = nodes.mapNotNull { n ->
             val image = n.optJSONObject("image_versions2")?.optJSONArray("candidates")?.optJSONObject(0)
             val video = n.optJSONArray("video_versions")?.optJSONObject(0)
@@ -76,10 +84,19 @@ object InstagramReader {
         }
         if (items.isEmpty()) return null
         val asset = m.optJSONObject("music_metadata")?.optJSONObject("music_info")?.optJSONObject("music_asset_info")
-        val music = asset?.optString("progressive_download_url")?.ifBlank { null } ?: asset?.optString("fast_start_progressive_download_url")?.ifBlank { null }
-        val kind = when { items.size > 1 -> "Post"; items[0].isVideo -> "Video"; else -> "Photo" }
+        val music = asset?.optString("progressive_download_url")?.ifBlank {
+            null
+        } ?: asset?.optString("fast_start_progressive_download_url")?.ifBlank { null }
+        val kind = when {
+            items.size > 1 -> "Post"
+            items[0].isVideo -> "Video"
+            else -> "Photo"
+        }
         InstagramPost(
-            caption ?: owner?.let { "$kind by $it" } ?: "Instagram ${kind.lowercase()}", owner, items[0].thumbnail, items,
+            caption ?: owner?.let { "$kind by $it" } ?: "Instagram ${kind.lowercase()}",
+            owner,
+            items[0].thumbnail,
+            items,
             m.optDouble("video_duration").takeIf { !it.isNaN() && it > 0 },
             music = music.takeIf { items.any { !it.isVideo } },
         )
@@ -106,8 +123,11 @@ object InstagramReader {
         val caption = m.optJSONObject("edge_media_to_caption")?.optJSONArray("edges")?.optJSONObject(0)?.optJSONObject("node")
             ?.optString("text")?.lineSequence()?.firstOrNull { it.isNotBlank() }?.take(80)
         val children = m.optJSONObject("edge_sidecar_to_children")?.optJSONArray("edges")
-        val nodes = if (children != null && children.length() > 0) (0 until children.length()).mapNotNull { children.optJSONObject(it)?.optJSONObject("node") }
-        else listOf(m)
+        val nodes = if (children != null && children.length() > 0) {
+            (0 until children.length()).mapNotNull { children.optJSONObject(it)?.optJSONObject("node") }
+        } else {
+            listOf(m)
+        }
         val items = nodes.mapNotNull(::item)
         if (items.isEmpty()) return null
         val kind = when {
@@ -117,7 +137,10 @@ object InstagramReader {
         }
         val title = caption?.takeIf { it.isNotBlank() } ?: owner?.let { "$kind by $it" } ?: "Instagram ${kind.lowercase()}"
         return InstagramPost(
-            title, owner, m.optString("display_url").ifBlank { items[0].thumbnail }, items,
+            title,
+            owner,
+            m.optString("display_url").ifBlank { items[0].thumbnail },
+            items,
             m.optDouble("video_duration").takeIf { !it.isNaN() && it > 0 },
         )
     }
@@ -134,7 +157,9 @@ object InstagramReader {
             val (vw, vh) = if (short != null && w > 0 && h > 0 && short < minOf(w, h)) {
                 val f = short.toDouble() / minOf(w, h)
                 (w * f).toInt().roundEven() to (h * f).toInt().roundEven()
-            } else w to h
+            } else {
+                w to h
+            }
             return InstagramItem(true, url, display, vw, vh)
         }
         return display?.let { InstagramItem(false, it, it, w, h) }
@@ -158,7 +183,11 @@ object InstagramReader {
 
     private fun biggest(res: JSONArray?): String? {
         if (res == null) return null
-        return (0 until res.length()).mapNotNull { res.optJSONObject(it) }.maxByOrNull { it.optInt("config_width") }?.optString("src")?.ifBlank { null }
+        return (0 until res.length()).mapNotNull {
+            res.optJSONObject(
+                it,
+            )
+        }.maxByOrNull { it.optInt("config_width") }?.optString("src")?.ifBlank { null }
     }
 
     /** "url1 640w, url2 1080w" → the widest url. */

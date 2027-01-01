@@ -9,8 +9,7 @@ import org.junit.Test
 import java.io.File
 
 class FacebookReaderTest {
-    private fun rep(id: String, mime: String, codec: String, w: Int, h: Int, bw: Long) =
-        """{"representation_id":"$id","mime_type":"$mime","codecs":"$codec","base_url":"https:\/\/video.fbcdn.net\/$id.mp4?x=1","bandwidth":$bw,"height":$h,"width":$w}"""
+    private fun rep(id: String, mime: String, codec: String, w: Int, h: Int, bw: Long) = """{"representation_id":"$id","mime_type":"$mime","codecs":"$codec","base_url":"https:\/\/video.fbcdn.net\/$id.mp4?x=1","bandwidth":$bw,"height":$h,"width":$w}"""
 
     private val page = """<html><head><meta property="og:title" content="350K views · 1.3K reactions | My clip | Facebook">
         <meta property="og:image" content="https://scontent.fbcdn.net/t.jpg"></head><body><script>
@@ -86,8 +85,7 @@ class FacebookReaderTest {
     }
 
     /** A signed-in page: the data of several videos (next reels, the feed), each list followed by its video_id. */
-    private fun video(id: String, seconds: Int) =
-        """{"id":"$id","playable_duration_in_ms":${seconds * 1000}},{"representations":[${rep("a$id", "audio/mp4", "mp4a.40.5", 0, 0, 64000)},
+    private fun video(id: String, seconds: Int) = """{"id":"$id","playable_duration_in_ms":${seconds * 1000}},{"representations":[${rep("a$id", "audio/mp4", "mp4a.40.5", 0, 0, 64000)},
             ${rep("v$id", "video/mp4", "avc1.64001f", 720, 1280, 1200000)}],"video_id":"$id"}"""
 
     private val signedInPage = "<html><script>[${video("1111111111", 15)},${video("2222222222", 26)},${video("3333333333", 195)}]</script></html>"
@@ -104,21 +102,34 @@ class FacebookReaderTest {
     @Test
     fun aPostWithOtherVideosUnderItGivesNothing() {
         // A photo post: the page's videos are the feed under it, none of them the post.
-        assertEquals(null, FacebookReader.parse(signedInPage, "https://www.facebook.com/61590775260449/posts/122142044991359175/", av1Playable = true))
+        assertEquals(
+            null,
+            FacebookReader.parse(signedInPage, "https://www.facebook.com/61590775260449/posts/122142044991359175/", av1Playable = true),
+        )
         // The named video isn't on the page.
         assertEquals(null, FacebookReader.parse(signedInPage, "https://www.facebook.com/reel/9999999999/", av1Playable = true))
     }
 
     @Test
     fun aPageWithOneVideoNeedsNoId() {
-        val p = FacebookReader.parse("<html><script>[${video("4444444444", 40)}]</script></html>", "https://www.facebook.com/somepage/posts/123/", av1Playable = true)!!
+        val p = FacebookReader.parse(
+            "<html><script>[${video("4444444444", 40)}]</script></html>",
+            "https://www.facebook.com/somepage/posts/123/",
+            av1Playable = true,
+        )!!
         assertTrue(p.options.first { it.kind == FormatKind.VIDEO }.url.contains("v4444444444.mp4"))
     }
 
     @Test
     fun captionsBecomeTidyTitles() {
-        assertEquals("Pretty 🔥❤️ | Aneet Padda Fanpage", FacebookReader.cleanTitle("Pretty 🔥❤️\n\n#aneetpadda #ahaanpnadey #saiyaara#foryou #life | Aneet Padda Fanpage"))
-        assertEquals("Wait for the end😂 | Taz's Vibe", FacebookReader.cleanTitle("Wait for the end😂\n.\n.\n.\n.\n #fbreels #trending #fyp | Taz's Vibe"))
+        assertEquals(
+            "Pretty 🔥❤️ | Aneet Padda Fanpage",
+            FacebookReader.cleanTitle("Pretty 🔥❤️\n\n#aneetpadda #ahaanpnadey #saiyaara#foryou #life | Aneet Padda Fanpage"),
+        )
+        assertEquals(
+            "Wait for the end😂 | Taz's Vibe",
+            FacebookReader.cleanTitle("Wait for the end😂\n.\n.\n.\n.\n #fbreels #trending #fyp | Taz's Vibe"),
+        )
         assertEquals("আমি ছাড়া এটা আর কেউ না😆😆 | Suhasinee Mithu", FacebookReader.cleanTitle("আমি ছাড়া এটা আর কেউ না😆😆 | Suhasinee Mithu"))
     }
 }

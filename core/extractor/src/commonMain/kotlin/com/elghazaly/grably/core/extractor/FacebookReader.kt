@@ -87,9 +87,15 @@ class FacebookReader(private val client: OkHttpClient) : UniversalExtractor {
             val all = (0 until (reps?.length() ?: 0)).mapNotNull { i ->
                 val o = reps!!.optJSONObject(i) ?: return@mapNotNull null
                 val u = o.optString("base_url").takeIf { it.startsWith("http") } ?: return@mapNotNull null
-                val w = o.optInt("width"); val h = o.optInt("height")
-                Rep(u, o.optString("mime_type").startsWith("video"), o.optString("codecs").lowercase(),
-                    if (w in 1 until h) w else h, o.optLong("bandwidth"))
+                val w = o.optInt("width")
+                val h = o.optInt("height")
+                Rep(
+                    u,
+                    o.optString("mime_type").startsWith("video"),
+                    o.optString("codecs").lowercase(),
+                    if (w in 1 until h) w else h,
+                    o.optLong("bandwidth"),
+                )
             }
             fun size(bandwidth: Long) = if (duration != null && bandwidth > 0) (bandwidth / 8 * duration).toLong() else -1L
             val audios = all.filter { !it.video }.sortedByDescending { it.bandwidth }
@@ -125,7 +131,13 @@ class FacebookReader(private val client: OkHttpClient) : UniversalExtractor {
                     val reference = tiers[if (tiers.size >= 3) tiers.size - 2 else tiers.size - 1].bandwidth.coerceAtLeast(1)
                     tiers.forEach { t ->
                         // Odd encoder sizes (324, 644…) are named on the usual ladder too, like the Facebook app does.
-                        val rung = if (tiers.size == 1) nearestRung(res.toDouble()) else nearestRung(res * kotlin.math.sqrt(t.bandwidth.toDouble() / reference))
+                        val rung = if (tiers.size == 1) {
+                            nearestRung(
+                                res.toDouble(),
+                            )
+                        } else {
+                            nearestRung(res * kotlin.math.sqrt(t.bandwidth.toDouble() / reference))
+                        }
                         val prev = byRung[rung]
                         if (prev == null || t.bandwidth > prev.bandwidth) byRung[rung] = t
                     }
@@ -144,8 +156,14 @@ class FacebookReader(private val client: OkHttpClient) : UniversalExtractor {
                 listOf("browser_native_sd_url" to "Standard (SD)", "browser_native_hd_url" to "High quality (HD)").forEach { (key, label) ->
                     jsonString(html, key)?.let { u ->
                         options += DownloadOption(
-                            id = "f$key", kind = FormatKind.VIDEO, title = label, info = "MP4", ext = "mp4",
-                            mimeType = "video/mp4", url = u, protocol = StreamProtocol.HTTP,
+                            id = "f$key",
+                            kind = FormatKind.VIDEO,
+                            title = label,
+                            info = "MP4",
+                            ext = "mp4",
+                            mimeType = "video/mp4",
+                            url = u,
+                            protocol = StreamProtocol.HTTP,
                         )
                     }
                 }
@@ -224,29 +242,38 @@ class FacebookReader(private val client: OkHttpClient) : UniversalExtractor {
             while (i < html.length) {
                 val c = html[i]
                 if (inString) {
-                    if (c == '\\') i++ else if (c == '"') inString = false
-                } else when (c) {
-                    '"' -> inString = true
-                    '[' -> depth++
-                    ']' -> if (--depth == 0) return html.substring(start, i + 1)
+                    if (c == '\\') {
+                        i++
+                    } else if (c == '"') {
+                        inString = false
+                    }
+                } else {
+                    when (c) {
+                        '"' -> inString = true
+                        '[' -> depth++
+                        ']' -> if (--depth == 0) return html.substring(start, i + 1)
+                    }
                 }
                 i++
             }
             return null
         }
 
-        private fun jsonString(html: String, key: String): String? =
-            Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)+)"""").find(html)?.groupValues?.get(1)
-                ?.let { runCatching { JSONArray("[\"$it\"]").getString(0) }.getOrNull() }?.takeIf { it.startsWith("http") }
+        private fun jsonString(html: String, key: String): String? = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)+)"""").find(html)?.groupValues?.get(1)
+            ?.let { runCatching { JSONArray("[\"$it\"]").getString(0) }.getOrNull() }?.takeIf { it.startsWith("http") }
 
-        private fun meta(html: String, prop: String): String? =
-            Regex("""<meta[^>]+property="${Regex.escape(prop)}"[^>]+content="([^"]*)"""").find(html)?.groupValues?.get(1)
-                ?: Regex("""<meta[^>]+content="([^"]*)"[^>]+property="${Regex.escape(prop)}"""").find(html)?.groupValues?.get(1)
+        private fun meta(html: String, prop: String): String? = Regex("""<meta[^>]+property="${Regex.escape(prop)}"[^>]+content="([^"]*)"""").find(html)?.groupValues?.get(1)
+            ?: Regex("""<meta[^>]+content="([^"]*)"[^>]+property="${Regex.escape(prop)}"""").find(html)?.groupValues?.get(1)
 
         /** HTML entities, including numeric ones: Facebook writes Bengali and emoji in meta tags as &#x9ab; etc. */
         internal fun htmlDecode(s: String): String = Regex("""&(#x[0-9a-fA-F]+|#\d+|amp|quot|lt|gt|apos|nbsp);""").replace(s) { m ->
             when (val e = m.groupValues[1]) {
-                "amp" -> "&"; "quot" -> "\""; "lt" -> "<"; "gt" -> ">"; "apos" -> "'"; "nbsp" -> " "
+                "amp" -> "&"
+                "quot" -> "\""
+                "lt" -> "<"
+                "gt" -> ">"
+                "apos" -> "'"
+                "nbsp" -> " "
                 else -> runCatching {
                     val cp = if (e.startsWith("#x", true)) e.substring(2).toInt(16) else e.substring(1).toInt()
                     String(Character.toChars(cp))

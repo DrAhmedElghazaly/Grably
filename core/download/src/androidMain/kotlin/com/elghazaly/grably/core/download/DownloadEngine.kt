@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.elghazaly.grably.core.common.Branding
-import com.elghazaly.grably.core.model.DownloadLater
 import com.elghazaly.grably.core.common.Urls
 import com.elghazaly.grably.core.data.MediaRepository
 import com.elghazaly.grably.core.data.SettingsRepository
@@ -16,40 +15,41 @@ import com.elghazaly.grably.core.database.DownloadEntity
 import com.elghazaly.grably.core.database.asModel
 import com.elghazaly.grably.core.extractor.HlsClient
 import com.elghazaly.grably.core.extractor.HlsPlaylist
-import com.elghazaly.grably.core.model.StreamProtocol
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.withContext
+import com.elghazaly.grably.core.extractor.UniversalExtractor
 import com.elghazaly.grably.core.model.ContentType
+import com.elghazaly.grably.core.model.DownloadLater
 import com.elghazaly.grably.core.model.DownloadRequest
 import com.elghazaly.grably.core.model.DownloadStatus
+import com.elghazaly.grably.core.model.StreamProtocol
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import com.elghazaly.grably.core.extractor.UniversalExtractor
-import kotlinx.coroutines.coroutineScope
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -63,7 +63,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
-
 
 /**
  * Queue + worker pool. Each task downloads its video and audio streams at once, each split into ranged
@@ -107,6 +106,7 @@ internal class DownloadEngine(
     private val scheduleLock = Mutex()
     private val _speeds = MutableStateFlow<Map<Long, Long>>(emptyMap())
     override val speeds: StateFlow<Map<Long, Long>> = _speeds
+
     @Volatile private var started = false
 
     override fun start() {
@@ -164,10 +164,14 @@ internal class DownloadEngine(
         var n = 1
         // Merged downloads only appear on disk when they finish, so names already given to tasks count too.
         while (file.exists() || File(file.path + ".part").exists() || dao.countWithPath(file.absolutePath) > 0) {
-            file = File(dir, Branding.fileName("$base$suffix ($n)") + ".${request.ext}"); n++
+            file = File(dir, Branding.fileName("$base$suffix ($n)") + ".${request.ext}")
+            n++
         }
-        val headers = if (request.headers.isEmpty()) null
-        else JsonObject(request.headers.mapValues { JsonPrimitive(it.value) }).toString()
+        val headers = if (request.headers.isEmpty()) {
+            null
+        } else {
+            JsonObject(request.headers.mapValues { JsonPrimitive(it.value) }).toString()
+        }
         val id = dao.insert(
             DownloadEntity(
                 title = request.title,
@@ -197,7 +201,11 @@ internal class DownloadEngine(
                 extractAudio = request.extractAudio,
                 clipStartMs = request.clipStartMs,
                 clipEndMs = request.clipEndMs,
-                slideImages = request.images.takeIf { it.isNotEmpty() }?.let { l -> kotlinx.serialization.json.JsonArray(l.map { JsonPrimitive(it) }).toString() },
+                slideImages = request.images.takeIf { it.isNotEmpty() }?.let { l ->
+                    kotlinx.serialization.json.JsonArray(
+                        l.map { JsonPrimitive(it) },
+                    ).toString()
+                },
                 startAfter = request.startAfter,
                 wifiOnly = request.wifiOnly,
                 subtitleLanguages = request.subtitleLanguages.takeIf { it.isNotEmpty() }?.joinToString(","),
@@ -291,7 +299,10 @@ internal class DownloadEngine(
                     // While the app runs, a timer covers it too (jobs may run a little late).
                     val wait = later.filter { it.startAfter > 0 }.minOf { it.startAfter } - System.currentTimeMillis()
                     laterTimer?.cancel()
-                    laterTimer = scope.launch { kotlinx.coroutines.delay(wait.coerceAtLeast(1000)); reschedule() }
+                    laterTimer = scope.launch {
+                        kotlinx.coroutines.delay(wait.coerceAtLeast(1000))
+                        reschedule()
+                    }
                 }
             }
         }
@@ -322,24 +333,31 @@ internal class DownloadEngine(
         try {
             val target = File(entity.filePath)
             target.parentFile?.mkdirs()
-            val saved = if (entity.slideImages != null) slideshow(entity, target)
-            else if (entity.clipEndMs > entity.clipStartMs && entity.protocol == StreamProtocol.HTTP) clip(id, target) else try {
-                val base = partBase(entity)
-                entity = download(id, File("$base.part"), File("$base.audio.part"))
-                finish(entity, File(entity.filePath), base)
-            } catch (ex: UnsupportedCodecException) {
-                // The site served a codec this phone can't store (AV1 before Android 14, VP9 with AAC…):
-                // re-extract, take a compatible format of the same quality, download again.
-                refreshUrls(dao.get(id) ?: return, compatibleOnly = true) ?: throw ex
-                deleteParts(entity)
-                val base = partBase(dao.get(id) ?: return)
-                entity = download(id, File("$base.part"), File("$base.audio.part"))
-                finish(entity, File(entity.filePath), base)
+            val saved = if (entity.slideImages != null) {
+                slideshow(entity, target)
+            } else if (entity.clipEndMs > entity.clipStartMs && entity.protocol == StreamProtocol.HTTP) {
+                clip(id, target)
+            } else {
+                try {
+                    val base = partBase(entity)
+                    entity = download(id, File("$base.part"), File("$base.audio.part"))
+                    finish(entity, File(entity.filePath), base)
+                } catch (ex: UnsupportedCodecException) {
+                    // The site served a codec this phone can't store (AV1 before Android 14, VP9 with AAC…):
+                    // re-extract, take a compatible format of the same quality, download again.
+                    refreshUrls(dao.get(id) ?: return, compatibleOnly = true) ?: throw ex
+                    deleteParts(entity)
+                    val base = partBase(dao.get(id) ?: return)
+                    entity = download(id, File("$base.part"), File("$base.audio.part"))
+                    finish(entity, File(entity.filePath), base)
+                }
             }
             // Songs get their cover, title and artist; the cover is kept so the Library shows it offline too.
             val cover = if (entity.extractAudio || entity.mimeType.startsWith("audio/") || saved.extension == "mp3") {
                 withContext(Dispatchers.IO) { audio.tag(id, saved, entity.title, entity.thumbnail, headersOf(entity)) }
-            } else null
+            } else {
+                null
+            }
             // Videos and photos carry Grably's description, site and tags too (songs got them with their cover above).
             if (cover == null) withContext(Dispatchers.IO) { brand(saved, entity.title) }
             // The saved file's own length: the page's figure can belong to another video (and then hides a wrong file).
@@ -402,13 +420,21 @@ internal class DownloadEngine(
             val work = File(partsDir(), "task-$id.clip.${if (audioOnly) "m4a" else "mp4"}")
             val progress = TaskProgress(0, 0, e.totalBytes, e.audioTotalBytes)
             val headers = headersOf(e)
-            val ticker = scope.launch { while (isActive) { delay(500); publish(id, progress) } }
+            val ticker = scope.launch {
+                while (isActive) {
+                    delay(500)
+                    publish(id, progress)
+                }
+            }
             try {
                 withContext(netDispatcher) {
                     ClipDownload(http, { url, range -> request(url, headers, range) }, e.clipStartMs * 1000, e.clipEndMs * 1000)
                         .run(e.url, e.audioUrl, audioOnly, work, progress.video, progress.audio) { n -> progress.meter.add(n) }
                 }
-                if (!currentCoroutineContext().isActive) { work.delete(); throw CancellationException("Stopped") }
+                if (!currentCoroutineContext().isActive) {
+                    work.delete()
+                    throw CancellationException("Stopped")
+                }
                 val out = publishFile(work, target)
                 dao.get(id)?.let {
                     val mime = if (out.extension == "m4a") "audio/mp4" else "video/mp4"
@@ -437,7 +463,12 @@ internal class DownloadEngine(
         val start = dao.get(id) ?: throw CancellationException("Removed")
         val progress = TaskProgress(start.downloadedBytes, start.audioDownloadedBytes.coerceAtLeast(0), start.totalBytes, start.audioTotalBytes)
         val refreshLock = Mutex()
-        val ticker = launch { while (isActive) { delay(500); publish(id, progress) } }
+        val ticker = launch {
+            while (isActive) {
+                delay(500)
+                publish(id, progress)
+            }
+        }
         try {
             listOfNotNull(
                 async { fetchWithRefresh(id, isAudio = false, videoPart, progress, refreshLock) },
@@ -512,12 +543,14 @@ internal class DownloadEngine(
                 all.filter { it.language == lang }.minByOrNull { it.autoGenerated }
                     ?: all.filter { it.language.substringBefore('-') == lang.substringBefore('-') }.minByOrNull { it.autoGenerated }
             }
-            for (track in tracks) runCatching {
-                val vtt = http.newCall(okhttp3.Request.Builder().url(track.url).build()).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
-                    ?: return@runCatching
-                val srt = SubtitleFiles.vttToSrt(vtt).takeIf { it.isNotBlank() } ?: return@runCatching
-                File(video.parentFile, SubtitleFiles.nameFor(video.name, track.language)).writeText(srt)
-            }.onFailure { android.util.Log.w(TAG, "Caption ${track.language} not saved: $it") }
+            for (track in tracks) {
+                runCatching {
+                    val vtt = http.newCall(okhttp3.Request.Builder().url(track.url).build()).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
+                        ?: return@runCatching
+                    val srt = SubtitleFiles.vttToSrt(vtt).takeIf { it.isNotBlank() } ?: return@runCatching
+                    File(video.parentFile, SubtitleFiles.nameFor(video.name, track.language)).writeText(srt)
+                }.onFailure { android.util.Log.w(TAG, "Caption ${track.language} not saved: $it") }
+            }
         }.onFailure { android.util.Log.w(TAG, "Captions not saved: $it") }
     }
 
@@ -538,21 +571,30 @@ internal class DownloadEngine(
             notifier.refresh(true)
         }
         val started = System.currentTimeMillis()
-        var out = mergeLock.withLock { when {
-            e.audioUrl != null -> MediaMerger.merge(videoPart, audioPart, videoOut).also { videoPart.delete(); audioPart.delete() }
-            isHls -> try {
-                // HLS arrives as MPEG-TS / fragmented MP4 pieces; package it as a regular MP4.
-                MediaMerger.remux(videoPart, videoOut).also { videoPart.delete() }
-            } catch (ex: Exception) {
-                if (ex is CancellationException || e.extractAudio) throw ex
-                moveFile(videoPart, if (isPrivate) File("$base.ts") else uniqueSibling(target, "ts"))
+        var out = mergeLock.withLock {
+            when {
+                e.audioUrl != null -> MediaMerger.merge(videoPart, audioPart, videoOut).also {
+                    videoPart.delete()
+                    audioPart.delete()
+                }
+                isHls -> try {
+                    // HLS arrives as MPEG-TS / fragmented MP4 pieces; package it as a regular MP4.
+                    MediaMerger.remux(videoPart, videoOut).also { videoPart.delete() }
+                } catch (ex: Exception) {
+                    if (ex is CancellationException || e.extractAudio) throw ex
+                    moveFile(videoPart, if (isPrivate) File("$base.ts") else uniqueSibling(target, "ts"))
+                }
+                else -> moveFile(videoPart, videoOut)
             }
-            else -> moveFile(videoPart, videoOut)
-        } }
+        }
         if (e.extractAudio) {
             // "Audio only" from a website video: keep just the sound track.
             val src = out
-            try { out = mergeLock.withLock { MediaMerger.extractAudio(src, work) } } finally { if (src != out) src.delete() }
+            try {
+                out = mergeLock.withLock { MediaMerger.extractAudio(src, work) }
+            } finally {
+                if (src != out) src.delete()
+            }
         }
         // MP3 chosen: the site's audio (AAC, Opus…) is converted on the phone.
         if (wantMp3) {
@@ -569,7 +611,10 @@ internal class DownloadEngine(
             out = moveFile(made, work)
         }
         // Removed or paused while processing: don't drop an untracked file into the download folder.
-        if (!currentCoroutineContext().isActive) { out.delete(); throw CancellationException("Stopped") }
+        if (!currentCoroutineContext().isActive) {
+            out.delete()
+            throw CancellationException("Stopped")
+        }
         if (isPrivate) out = publishFile(out, target)
         android.util.Log.i(TAG, "Post-processing took ${System.currentTimeMillis() - started} ms")
         val mime = when (out.extension.lowercase()) {
@@ -584,7 +629,9 @@ internal class DownloadEngine(
             else -> e.mimeType
         }
         dao.get(e.id)?.let {
-            dao.update(it.copy(filePath = out.absolutePath, mimeType = mime, type = if (e.extractAudio) ContentType.AUDIO else ContentType.fromMime(mime)))
+            dao.update(
+                it.copy(filePath = out.absolutePath, mimeType = mime, type = if (e.extractAudio) ContentType.AUDIO else ContentType.fromMime(mime)),
+            )
         }
         return out
     }
@@ -646,7 +693,9 @@ internal class DownloadEngine(
         try {
             r.setDataSource(file.absolutePath)
             (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: -1000) / 1000
-        } finally { r.release() }
+        } finally {
+            r.release()
+        }
     }.getOrDefault(-1)
 
     private fun friendlyError(e: Throwable) = when {
@@ -674,8 +723,11 @@ internal class DownloadEngine(
             val e = dao.get(id) ?: return
             val url = (if (isAudio) e.audioUrl else e.url) ?: return
             try {
-                if (e.protocol == StreamProtocol.HLS) fetchHls(url, isAudio, part, headersOf(e), progress)
-                else fetch(url, isAudio, part, headersOf(e), progress)
+                if (e.protocol == StreamProtocol.HLS) {
+                    fetchHls(url, isAudio, part, headersOf(e), progress)
+                } else {
+                    fetch(url, isAudio, part, headersOf(e), progress)
+                }
                 return
             } catch (ex: HttpStatusException) {
                 if (ex.code != 403 && ex.code != 410 || refreshed) throw ex
@@ -712,7 +764,9 @@ internal class DownloadEngine(
         }
         // Fresh links always differ, so the format that couldn't be saved is recognised by what it is.
         val failed = { o: com.elghazaly.grably.core.model.DownloadOption ->
-            o.ext == e.filePath.substringAfterLast('.') && o.protocol == e.protocol && (o.audioUrl != null) == (e.audioUrl != null) &&
+            o.ext == e.filePath.substringAfterLast('.') &&
+                o.protocol == e.protocol &&
+                (o.audioUrl != null) == (e.audioUrl != null) &&
                 (height == null || o.height == height)
         }
         val candidates = if (compatibleOnly) sameKind.filterNot(failed).ifEmpty { sameKind.filter { it.url != e.url && !failed(it) } } else sameKind
@@ -734,7 +788,13 @@ internal class DownloadEngine(
             url = option.url, audioUrl = option.audioUrl, protocol = option.protocol, headers = mergedHeaders ?: cur.headers,
             quality = quality, filePath = path,
             totalBytes = if (sameFormat) cur.totalBytes else option.sizeBytes,
-            audioTotalBytes = if (option.audioUrl == null) -1 else if (sameFormat) cur.audioTotalBytes else option.audioSizeBytes,
+            audioTotalBytes = if (option.audioUrl == null) {
+                -1
+            } else if (sameFormat) {
+                cur.audioTotalBytes
+            } else {
+                option.audioSizeBytes
+            },
             downloadedBytes = if (sameFormat) cur.downloadedBytes else 0,
             audioDownloadedBytes = if (sameFormat) cur.audioDownloadedBytes else 0,
         )
@@ -797,7 +857,17 @@ internal class DownloadEngine(
                     launch(netDispatcher) {
                         while (true) {
                             val i = queue.poll() ?: break
-                            transfers.withPermit { fetchChunk(url, headers, SegmentPlan.range(i, total), channel, counter, p.meter, watchdog = settings.current().speedLimitKbps == 0) }
+                            transfers.withPermit {
+                                fetchChunk(
+                                    url,
+                                    headers,
+                                    SegmentPlan.range(i, total),
+                                    channel,
+                                    counter,
+                                    p.meter,
+                                    watchdog = settings.current().speedLimitKbps == 0,
+                                )
+                            }
                             state.markDone(i)
                         }
                     }
@@ -813,7 +883,15 @@ internal class DownloadEngine(
      * a fresh connection bursts again, like pause/resume). Tiny trickle reads do not reset the
      * failure count — only real progress does.
      */
-    private suspend fun fetchChunk(url: String, headers: Map<String, String>, range: LongRange, channel: FileChannel, counter: AtomicLong, meter: SpeedMeter, watchdog: Boolean = true) {
+    private suspend fun fetchChunk(
+        url: String,
+        headers: Map<String, String>,
+        range: LongRange,
+        channel: FileChannel,
+        counter: AtomicLong,
+        meter: SpeedMeter,
+        watchdog: Boolean = true,
+    ) {
         var pos = range.first
         var attempt = 0
         val buf = ByteArray(128 * 1024)
@@ -825,13 +903,21 @@ internal class DownloadEngine(
                 val lastProgressAt = AtomicLong(System.currentTimeMillis())
                 val bytesThisWindow = AtomicLong(0)
                 coroutineScope {
-                    val watchdogJob = if (!watchdog) null else launch(Dispatchers.Default) {
-                        while (true) {
-                            delay(500)
-                            val now = System.currentTimeMillis()
-                            if (now - lastProgressAt.get() >= STALL_MS) {
-                                if (bytesThisWindow.get() < STALL_MIN_BYTES) { call.cancel(); break }
-                                lastProgressAt.set(now); bytesThisWindow.set(0)
+                    val watchdogJob = if (!watchdog) {
+                        null
+                    } else {
+                        launch(Dispatchers.Default) {
+                            while (true) {
+                                delay(500)
+                                val now = System.currentTimeMillis()
+                                if (now - lastProgressAt.get() >= STALL_MS) {
+                                    if (bytesThisWindow.get() < STALL_MIN_BYTES) {
+                                        call.cancel()
+                                        break
+                                    }
+                                    lastProgressAt.set(now)
+                                    bytesThisWindow.set(0)
+                                }
                             }
                         }
                     }
@@ -854,7 +940,9 @@ internal class DownloadEngine(
                                 limiter.consume(n)
                             }
                         }
-                    } finally { watchdogJob?.cancel() }
+                    } finally {
+                        watchdogJob?.cancel()
+                    }
                 }
                 if (pos <= range.last) throw IOException("Connection closed early")
             } catch (ex: IOException) {
@@ -867,7 +955,15 @@ internal class DownloadEngine(
     }
 
     /** Front-to-back download for servers without range support or without a known size. */
-    private suspend fun fetchSequential(url: String, part: File, headers: Map<String, String>, probe: Probe, counter: AtomicLong, totalRef: AtomicLong, meter: SpeedMeter) {
+    private suspend fun fetchSequential(
+        url: String,
+        part: File,
+        headers: Map<String, String>,
+        probe: Probe,
+        counter: AtomicLong,
+        totalRef: AtomicLong,
+        meter: SpeedMeter,
+    ) {
         var done = if (probe.ranges && part.exists()) part.length() else 0L
         var total = probe.total
         counter.set(done)
@@ -881,9 +977,15 @@ internal class DownloadEngine(
                 if (!resp.isSuccessful) throw HttpStatusException(resp.code)
                 if (resp.code == 200 && done > 0) {
                     // Server ignored Range: restart from scratch.
-                    raf.setLength(0); raf.seek(0); done = 0; counter.set(0)
+                    raf.setLength(0)
+                    raf.seek(0)
+                    done = 0
+                    counter.set(0)
                 }
-                resp.body.contentLength().takeIf { it > 0 }?.let { total = done + it; totalRef.set(total) }
+                resp.body.contentLength().takeIf { it > 0 }?.let {
+                    total = done + it
+                    totalRef.set(total)
+                }
                 val input = resp.body.byteStream()
                 val buf = ByteArray(128 * 1024)
                 while (true) {
@@ -918,7 +1020,10 @@ internal class DownloadEngine(
             done = v.getOrNull(0)?.toIntOrNull() ?: 0
             offset = v.getOrNull(1)?.toLongOrNull() ?: 0
         }
-        if (done == 0) { part.delete(); offset = 0 }
+        if (done == 0) {
+            part.delete()
+            offset = 0
+        }
         val counter = p.counter(isAudio)
         val totalRef = p.totalOf(isAudio)
         counter.set(offset)
@@ -929,13 +1034,18 @@ internal class DownloadEngine(
             val init = playlist.init
             if (done == 0 && init != null) {
                 val bytes = fetchSegment(init, headers, keys)
-                raf.write(bytes); offset += bytes.size
+                raf.write(bytes)
+                offset += bytes.size
             }
             while (done < segments.size) {
                 currentCoroutineContext().ensureActive()
                 val batch = segments.subList(done, minOf(done + HLS_PARALLEL, segments.size))
                 val results = coroutineScope {
-                    batch.map { seg -> async(netDispatcher) { transfers.withPermit { fetchSegment(seg, headers, keys) }.also { meter(p, it.size) } } }.awaitAll()
+                    batch.map { seg ->
+                        async(
+                            netDispatcher,
+                        ) { transfers.withPermit { fetchSegment(seg, headers, keys) }.also { meter(p, it.size) } }
+                    }.awaitAll()
                 }
                 for (bytes in results) {
                     raf.write(bytes)
@@ -957,55 +1067,73 @@ internal class DownloadEngine(
         limiter.consume(n)
     }
 
-    private suspend fun fetchSegment(seg: HlsPlaylist.Segment, headers: Map<String, String>, keys: MutableMap<String, ByteArray>): ByteArray =
-        withContext(netDispatcher) {
-            var attempt = 0
-            while (true) {
-                try {
-                    val raw = http.newCall(request(seg.url, headers, seg.byteRange?.let { "bytes=${it.first}-${it.last}" })).execute().use { r ->
+    private suspend fun fetchSegment(seg: HlsPlaylist.Segment, headers: Map<String, String>, keys: MutableMap<String, ByteArray>): ByteArray = withContext(netDispatcher) {
+        var attempt = 0
+        while (true) {
+            try {
+                val raw = http.newCall(request(seg.url, headers, seg.byteRange?.let { "bytes=${it.first}-${it.last}" })).execute().use { r ->
+                    if (!r.isSuccessful) throw HttpStatusException(r.code)
+                    r.body.bytes()
+                }
+                val key = seg.key ?: return@withContext raw
+                val keyUrl = key.url
+                if (key.method != "AES-128" || keyUrl == null) throw IOException("This video is DRM-protected and can't be downloaded")
+                val keyBytes = keys.getOrPut(keyUrl) {
+                    http.newCall(request(keyUrl, headers, null)).execute().use { r ->
                         if (!r.isSuccessful) throw HttpStatusException(r.code)
                         r.body.bytes()
                     }
-                    val key = seg.key ?: return@withContext raw
-                    val keyUrl = key.url
-                    if (key.method != "AES-128" || keyUrl == null) throw IOException("This video is DRM-protected and can't be downloaded")
-                    val keyBytes = keys.getOrPut(keyUrl) {
-                        http.newCall(request(keyUrl, headers, null)).execute().use { r ->
-                            if (!r.isSuccessful) throw HttpStatusException(r.code)
-                            r.body.bytes()
-                        }
-                    }
-                    val iv = key.iv ?: ByteArray(16).also { b -> var n = seg.sequence; for (i in 15 downTo 8) { b[i] = (n and 0xff).toByte(); n = n shr 8 } }
-                    val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding")
-                    cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(keyBytes, "AES"), javax.crypto.spec.IvParameterSpec(iv))
-                    return@withContext cipher.doFinal(raw)
-                } catch (ex: IOException) {
-                    val fatal = ex is HttpStatusException && ex.code in 400..499 && ex.code != 408 && ex.code != 429
-                    if (fatal || ++attempt >= 4) throw ex
-                    delay(800L * attempt)
                 }
+                val iv = key.iv ?: ByteArray(16).also { b ->
+                    var n = seg.sequence
+                    for (i in 15 downTo 8) {
+                        b[i] = (n and 0xff).toByte()
+                        n = n shr 8
+                    }
+                }
+                val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding")
+                cipher.init(
+                    javax.crypto.Cipher.DECRYPT_MODE,
+                    javax.crypto.spec.SecretKeySpec(keyBytes, "AES"),
+                    javax.crypto.spec.IvParameterSpec(iv),
+                )
+                return@withContext cipher.doFinal(raw)
+            } catch (ex: IOException) {
+                val fatal = ex is HttpStatusException && ex.code in 400..499 && ex.code != 408 && ex.code != 429
+                if (fatal || ++attempt >= 4) throw ex
+                delay(800L * attempt)
             }
-            @Suppress("UNREACHABLE_CODE") ByteArray(0)
         }
+        @Suppress("UNREACHABLE_CODE")
+        ByteArray(0)
+    }
 
     /** Keeps total throughput of all downloads under the configured limit (0 = unlimited). Shared by every connection. */
     private class RateLimiter(private val limit: suspend () -> Long) {
         private val lock = Any()
         private var windowStart = System.currentTimeMillis()
         private var bytes = 0L
+
         @Volatile private var cached = 0L
+
         @Volatile private var cachedAt = 0L
 
         suspend fun consume(n: Int) {
             val now = System.currentTimeMillis()
-            if (now - cachedAt > 1000) { cachedAt = now; cached = limit() }
+            if (now - cachedAt > 1000) {
+                cachedAt = now
+                cached = limit()
+            }
             val l = cached
             if (l <= 0) return
             val wait = synchronized(lock) {
                 bytes += n
                 val elapsed = System.currentTimeMillis() - windowStart
                 val expected = bytes * 1000 / l
-                if (elapsed > 1000 && expected <= elapsed) { windowStart = System.currentTimeMillis(); bytes = 0 }
+                if (elapsed > 1000 && expected <= elapsed) {
+                    windowStart = System.currentTimeMillis()
+                    bytes = 0
+                }
                 expected - elapsed
             }
             if (wait > 0) delay(wait)
@@ -1079,8 +1207,10 @@ internal class DownloadEngine(
 
     companion object {
         private const val TAG = "DownloadEngine"
+
         /** Segments per HLS stream fetched together (held in memory until written in order). */
         private const val HLS_PARALLEL = 6
+
         /** Network transfers in flight across all downloads. */
         private const val TRANSFERS = 32
         private const val STALL_MS = 5_000L

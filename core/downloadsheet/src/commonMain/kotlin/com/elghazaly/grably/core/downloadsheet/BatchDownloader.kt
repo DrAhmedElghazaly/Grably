@@ -78,7 +78,9 @@ class BatchDownloader(
         val d = media.details(job.item.url)
         if (d.item.isLive) return false
         val option = pick(d.options, job.quality) ?: return false
-        downloads.enqueue(option.toRequest(d.item.title.ifBlank { job.item.title }, d.item.url, d.item.thumbnail ?: job.item.thumbnail, d.item.durationSec))
+        downloads.enqueue(
+            option.toRequest(d.item.title.ifBlank { job.item.title }, d.item.url, d.item.thumbnail ?: job.item.thumbnail, d.item.durationSec),
+        )
         return true
     }
 
@@ -106,13 +108,7 @@ class BatchDownloader(
 }
 
 /** The queue request for a chosen format; shared by the format sheet and batch downloads. */
-fun DownloadOption.toRequest(
-    title: String,
-    pageUrl: String?,
-    thumbnail: String?,
-    durationSec: Long,
-    headers: Map<String, String> = emptyMap(),
-) = DownloadRequest(
+fun DownloadOption.toRequest(title: String, pageUrl: String?, thumbnail: String?, durationSec: Long, headers: Map<String, String> = emptyMap()) = DownloadRequest(
     title = title.ifBlank { "video" },
     url = url,
     audioUrl = audioUrl,

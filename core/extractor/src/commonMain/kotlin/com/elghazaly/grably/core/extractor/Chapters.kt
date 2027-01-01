@@ -4,10 +4,10 @@ import com.elghazaly.grably.core.model.Chapter
 import com.elghazaly.grably.core.model.SkipSegment
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 
 /** Chapters written in a description, the way YouTube itself reads them: a line per chapter starting at 0:00. */
 object Chapters {
@@ -37,8 +37,7 @@ object Chapters {
 object SponsorBlock {
     val CATEGORIES = listOf("sponsor", "selfpromo", "interaction", "intro", "outro", "music_offtopic")
 
-    fun hashPrefix(videoId: String): String =
-        java.security.MessageDigest.getInstance("SHA-256").digest(videoId.toByteArray()).joinToString("") { "%02x".format(it) }.take(4)
+    fun hashPrefix(videoId: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(videoId.toByteArray()).joinToString("") { "%02x".format(it) }.take(4)
 
     fun url(videoId: String) = "https://sponsor.ajay.app/api/skipSegments/${hashPrefix(videoId)}?categories=" +
         java.net.URLEncoder.encode(CATEGORIES.joinToString(",", "[", "]") { "\"$it\"" }, "UTF-8")
@@ -53,13 +52,24 @@ object SponsorBlock {
                 val seg = o["segment"]?.jsonArray ?: return@mapNotNull null
                 val start = seg.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
                 val end = seg.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
-                if (end - start < 1) null else SkipSegment((start * 1000).toLong(), (end * 1000).toLong(), o["category"]?.jsonPrimitive?.content ?: "sponsor")
+                if (end - start < 1) {
+                    null
+                } else {
+                    SkipSegment(
+                        (start * 1000).toLong(),
+                        (end * 1000).toLong(),
+                        o["category"]?.jsonPrimitive?.content ?: "sponsor",
+                    )
+                }
             }.sortedBy { it.startMs }
     }.getOrDefault(emptyList())
 
     /** "Skipped sponsor", "Skipped intro"… */
     fun label(category: String) = "Skipped " + when (category) {
-        "selfpromo" -> "self-promotion"; "interaction" -> "subscribe reminder"; "music_offtopic" -> "non-music part"; else -> category
+        "selfpromo" -> "self-promotion"
+        "interaction" -> "subscribe reminder"
+        "music_offtopic" -> "non-music part"
+        else -> category
     }
 }
 

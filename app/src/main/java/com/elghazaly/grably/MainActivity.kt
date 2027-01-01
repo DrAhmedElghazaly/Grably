@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -55,8 +55,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,23 +66,21 @@ import com.elghazaly.grably.core.common.Permissions
 import com.elghazaly.grably.core.common.Urls
 import com.elghazaly.grably.core.data.LibraryRepository
 import com.elghazaly.grably.core.data.SettingsRepository
-import com.elghazaly.grably.core.designsystem.IconTile
-import com.elghazaly.grably.core.designsystem.PillButton
 import com.elghazaly.grably.core.designsystem.GrablyCard
 import com.elghazaly.grably.core.designsystem.GrablyIconButton
 import com.elghazaly.grably.core.designsystem.GrablyTopBar
+import com.elghazaly.grably.core.designsystem.IconTile
+import com.elghazaly.grably.core.designsystem.LocalStrings
+import com.elghazaly.grably.core.designsystem.PillButton
 import com.elghazaly.grably.core.designsystem.icon.GrablyIcons
 import com.elghazaly.grably.core.designsystem.pressable
-import com.elghazaly.grably.core.designsystem.LocalStrings
 import com.elghazaly.grably.core.designsystem.strings
 import com.elghazaly.grably.core.designsystem.stringsFor
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import com.elghazaly.grably.core.downloadsheet.BatchQuality
 import com.elghazaly.grably.core.downloadsheet.BulkDownloader
 import com.elghazaly.grably.core.downloadsheet.DownloadSheetController
 import com.elghazaly.grably.core.downloadsheet.DownloadSheetHost
+import com.elghazaly.grably.core.downloadsheet.SessionQuality
 import com.elghazaly.grably.core.model.AppSettings
 import com.elghazaly.grably.core.model.DownloadStatus
 import com.elghazaly.grably.core.model.ThemeMode
@@ -89,7 +89,6 @@ import com.elghazaly.grably.feature.library.LibraryScreen
 import com.elghazaly.grably.ui.AppTheme
 import com.elghazaly.grably.ui.FolderPickerDialog
 import com.elghazaly.grably.ui.PlaylistSheet
-import com.elghazaly.grably.core.downloadsheet.SessionQuality
 import com.elghazaly.grably.ui.folderLabel
 import com.elghazaly.grably.update.UpdateHost
 import com.elghazaly.grably.update.UpdateManualCheck
@@ -97,8 +96,6 @@ import com.elghazaly.grably.update.Updater
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
-import java.io.File
-import java.net.URL
 
 class MainActivity : ComponentActivity() {
     private val settings: SettingsRepository by inject()
@@ -117,50 +114,50 @@ class MainActivity : ComponentActivity() {
         setContent {
             val s by settings.settings.collectAsStateWithLifecycle(AppSettings())
             AppTheme(s) {
-              CompositionLocalProvider(
-                LocalStrings provides stringsFor(s.language),
-                LocalLayoutDirection provides if (s.language == "en") LayoutDirection.Ltr else LayoutDirection.Rtl,
-              ) {
-                val str = strings()
-                // Flat solid bottom bar with real icons; no glass, no indicator pill.
-                val tabs = listOf(
-                    Triple(str.download, GrablyIcons.Download, GrablyIcons.Download),
-                    Triple(str.downloads, GrablyIcons.Library, GrablyIcons.LibraryFilled),
-                    Triple(str.settings, GrablyIcons.Settings, GrablyIcons.SettingsFilled),
-                )
-                Scaffold(bottomBar = {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-                        tabs.forEachIndexed { i, (label, icon, filled) ->
-                            NavigationBarItem(
-                                selected = tab == i,
-                                onClick = { tab = i },
-                                icon = { Icon(if (tab == i) filled else icon, label, Modifier.size(24.dp)) },
-                                label = { Text(label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    indicatorColor = Color.Transparent,
-                                ),
-                            )
+                CompositionLocalProvider(
+                    LocalStrings provides stringsFor(s.language),
+                    LocalLayoutDirection provides if (s.language == "en") LayoutDirection.Ltr else LayoutDirection.Rtl,
+                ) {
+                    val str = strings()
+                    // Flat solid bottom bar with real icons; no glass, no indicator pill.
+                    val tabs = listOf(
+                        Triple(str.download, GrablyIcons.Download, GrablyIcons.Download),
+                        Triple(str.downloads, GrablyIcons.Library, GrablyIcons.LibraryFilled),
+                        Triple(str.settings, GrablyIcons.Settings, GrablyIcons.SettingsFilled),
+                    )
+                    Scaffold(bottomBar = {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+                            tabs.forEachIndexed { i, (label, icon, filled) ->
+                                NavigationBarItem(
+                                    selected = tab == i,
+                                    onClick = { tab = i },
+                                    icon = { Icon(if (tab == i) filled else icon, label, Modifier.size(24.dp)) },
+                                    label = { Text(label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        indicatorColor = Color.Transparent,
+                                    ),
+                                )
+                            }
+                        }
+                    }) { pad ->
+                        Box(Modifier.padding(pad)) {
+                            when (tab) {
+                                0 -> HomeScreen(onStarted = { tab = 1 }, onPlaylist = { playlistUrl = it })
+                                1 -> DownloadsTab()
+                                else -> SettingsScreen()
+                            }
                         }
                     }
-                }) { pad ->
-                    Box(Modifier.padding(pad)) {
-                        when (tab) {
-                            0 -> HomeScreen(onStarted = { tab = 1 }, onPlaylist = { playlistUrl = it })
-                            1 -> DownloadsTab()
-                            else -> SettingsScreen()
-                        }
+                    DownloadSheetHost(onDownloadStarted = { tab = 1 }, onOpenExisting = { tab = 1 })
+                    UpdateHost()
+                    playlistUrl?.let { u ->
+                        PlaylistSheet(u, onDismiss = { playlistUrl = null }, onStarted = { tab = 1 })
                     }
                 }
-                DownloadSheetHost(onDownloadStarted = { tab = 1 }, onOpenExisting = { tab = 1 })
-                UpdateHost()
-                playlistUrl?.let { u ->
-                    PlaylistSheet(u, onDismiss = { playlistUrl = null }, onStarted = { tab = 1 })
-                }
-              }
             }
             LaunchedEffect(pending) {
                 val i = pending ?: return@LaunchedEffect
@@ -181,21 +178,36 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) {
             intent.getStringExtra("grably_update_api")?.let { Updater.testApiUrl = it }
         }
-        if (intent.getStringExtra("open") == "downloads") { tab = 1; return }
-        intent.getStringExtra(EXTRA_PLAYLIST)?.let { playlistUrl = it; return }
+        if (intent.getStringExtra("open") == "downloads") {
+            tab = 1
+            return
+        }
+        intent.getStringExtra(EXTRA_PLAYLIST)?.let {
+            playlistUrl = it
+            return
+        }
         val text = intent.getStringExtra(EXTRA_BULK) ?: intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString ?: return
         val urls = Urls.extractUrls(text)
         when {
-            urls.size > 1 -> { tab = 0; BulkLinks.value = urls.joinToString("\n") }
+            urls.size > 1 -> {
+                tab = 0
+                BulkLinks.value = urls.joinToString("\n")
+            }
             urls.size == 1 && Urls.youtubePlaylistId(urls[0]) != null -> playlistUrl = Urls.normalize(urls[0])
             urls.size == 1 -> sheet.open(Urls.normalize(urls[0]))
         }
     }
 
-    companion object { const val EXTRA_BULK = "bulk_links"; const val EXTRA_SHOW_SHEET = "show_sheet"; const val EXTRA_PLAYLIST = "playlist_url" }
+    companion object {
+        const val EXTRA_BULK = "bulk_links"
+        const val EXTRA_SHOW_SHEET = "show_sheet"
+        const val EXTRA_PLAYLIST = "playlist_url"
+    }
 }
 
-object BulkLinks { var value by mutableStateOf("") }
+object BulkLinks {
+    var value by mutableStateOf("")
+}
 
 @Composable
 private fun HomeScreen(onStarted: () -> Unit, onPlaylist: (String) -> Unit) {
@@ -219,18 +231,24 @@ private fun HomeScreen(onStarted: () -> Unit, onPlaylist: (String) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(com.elghazaly.grably.R.drawable.ic_launcher_foreground),
-                null, Modifier.size(36.dp),
+                null,
+                Modifier.size(36.dp),
             )
             Text(
-                "Grably", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                "Grably",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 10.dp),
             )
         }
         OutlinedTextField(
-            link, { link = it }, Modifier.fillMaxWidth(),
+            link,
+            { link = it },
+            Modifier.fillMaxWidth(),
             placeholder = { Text(str.pasteLink) },
             leadingIcon = { Icon(GrablyIcons.Link, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-            shape = RoundedCornerShape(16.dp), maxLines = 4,
+            shape = RoundedCornerShape(16.dp),
+            maxLines = 4,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
@@ -238,7 +256,8 @@ private fun HomeScreen(onStarted: () -> Unit, onPlaylist: (String) -> Unit) {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     link = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                 },
-                Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(50),
+                Modifier.weight(1f).height(50.dp),
+                shape = RoundedCornerShape(50),
             ) {
                 Icon(GrablyIcons.ContentPaste, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
@@ -264,7 +283,8 @@ private fun HomeScreen(onStarted: () -> Unit, onPlaylist: (String) -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(str.recent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 GrablyIconButton(
-                    GrablyIcons.DeleteSweep, str.clearRecent,
+                    GrablyIcons.DeleteSweep,
+                    str.clearRecent,
                     {
                         scope.launch {
                             settingsRepo.update { s ->
@@ -272,7 +292,9 @@ private fun HomeScreen(onStarted: () -> Unit, onPlaylist: (String) -> Unit) {
                             }
                         }
                     },
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 36.dp, iconSize = 20.dp,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    size = 36.dp,
+                    iconSize = 20.dp,
                 )
             }
             recent.forEach { task ->
@@ -280,8 +302,10 @@ private fun HomeScreen(onStarted: () -> Unit, onPlaylist: (String) -> Unit) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(task.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            listOfNotNull(task.quality?.takeIf { it.isNotBlank() },
-                                task.totalBytes.takeIf { it > 0 }?.let { "%.1f MB".format(it / 1048576.0) }).joinToString(" · "),
+                            listOfNotNull(
+                                task.quality?.takeIf { it.isNotBlank() },
+                                task.totalBytes.takeIf { it > 0 }?.let { "%.1f MB".format(it / 1048576.0) },
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -320,7 +344,9 @@ private fun SettingsHome(open: (String) -> Unit) {
     val s by settings.settings.collectAsStateWithLifecycle(AppSettings())
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
         Text(
-            str.settings, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            str.settings,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp),
         )
         GroupLabel(str.general)
@@ -336,7 +362,8 @@ private fun SettingsHome(open: (String) -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Text("Grably " + com.elghazaly.grably.BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    str.credit, style = MaterialTheme.typography.bodyMedium,
+                    str.credit,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -381,14 +408,20 @@ private fun DownloadSettingsPage(onBack: () -> Unit) {
         }
     }
     when (dialog) {
-        "path" -> FolderPickerDialog(s.downloadDir, onPick = { p -> update { it.copy(downloadDir = p) }; dialog = null }, onDismiss = { dialog = null })
+        "path" -> FolderPickerDialog(s.downloadDir, onPick = { p ->
+            update { it.copy(downloadDir = p) }
+            dialog = null
+        }, onDismiss = { dialog = null })
         "quality" -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(str.defaultQuality) },
             text = {
                 Column {
                     qualityChoices.forEach { q ->
-                        RadioRow(qualityLabel(q), s.defaultQuality == q) { update { it.copy(defaultQuality = q) }; dialog = null }
+                        RadioRow(qualityLabel(q), s.defaultQuality == q) {
+                            update { it.copy(defaultQuality = q) }
+                            dialog = null
+                        }
                     }
                 }
             },
@@ -410,7 +443,8 @@ private fun DownloadSettingsPage(onBack: () -> Unit) {
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        update { it.copy(maxTasksWifi = wifi.toInt(), maxTasksMobile = mobile.toInt()) }; dialog = null
+                        update { it.copy(maxTasksWifi = wifi.toInt(), maxTasksMobile = mobile.toInt()) }
+                        dialog = null
                     }) { Text(str.ok) }
                 },
                 dismissButton = { TextButton(onClick = { dialog = null }) { Text(str.cancel) } },
@@ -428,7 +462,10 @@ private fun DownloadSettingsPage(onBack: () -> Unit) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { update { it.copy(connectionsPerFile = conn.toInt()) }; dialog = null }) { Text(str.ok) }
+                    TextButton(onClick = {
+                        update { it.copy(connectionsPerFile = conn.toInt()) }
+                        dialog = null
+                    }) { Text(str.ok) }
                 },
                 dismissButton = {
                     TextButton(onClick = { dialog = null }) { Text(str.cancel) }
@@ -447,7 +484,10 @@ private fun DownloadSettingsPage(onBack: () -> Unit) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { update { it.copy(speedLimitKbps = speedSteps[idx.toInt()]) }; dialog = null }) { Text(str.ok) }
+                    TextButton(onClick = {
+                        update { it.copy(speedLimitKbps = speedSteps[idx.toInt()]) }
+                        dialog = null
+                    }) { Text(str.ok) }
                 },
                 dismissButton = { TextButton(onClick = { dialog = null }) { Text(str.cancel) } },
             )
@@ -537,7 +577,9 @@ private fun speedLabel(kbps: Int) = when {
 @Composable
 private fun GroupLabel(text: String) {
     Text(
-        text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp),
     )
@@ -557,10 +599,15 @@ private fun NavRow(icon: ImageVector, title: String, subtitle: String?, onClick:
         IconTile(icon)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(
-                subtitle, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Icon(GrablyIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp).then(if (LocalLayoutDirection.current == LayoutDirection.Rtl) Modifier.graphicsLayer(scaleX = -1f) else Modifier))
     }

@@ -64,7 +64,11 @@ class VimeoReader(private val client: OkHttpClient, private val resolver: Stream
             }.orEmpty()
             if (hls == null && progressive.isEmpty()) return null
             val video = o.optJSONObject("video")
-            val thumb = video?.optJSONObject("thumbs")?.let { t -> t.optString("base").ifBlank { t.keys().asSequence().mapNotNull { k -> t.optString(k) }.lastOrNull() } }
+            val thumb = video?.optJSONObject("thumbs")?.let { t ->
+                t.optString("base").ifBlank {
+                    t.keys().asSequence().mapNotNull { k -> t.optString(k) }.lastOrNull()
+                }
+            }
             return Meta(
                 title = video?.optString("title")?.ifBlank { null } ?: "Vimeo video",
                 thumbnail = thumb?.takeIf { it.isNotBlank() },

@@ -3,7 +3,9 @@ package com.elghazaly.grably.core.common
 import java.util.concurrent.TimeUnit
 
 actual object GrablyLog {
-    actual fun i(tag: String, message: String) { System.err.println("I/$tag: $message") }
+    actual fun i(tag: String, message: String) {
+        System.err.println("I/$tag: $message")
+    }
     actual fun w(tag: String, message: String, error: Throwable?) {
         System.err.println("W/$tag: $message" + (error?.let { " ($it)" } ?: ""))
     }
@@ -15,7 +17,10 @@ actual object MediaProbe {
         val p = ProcessBuilder(Tools.ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path)
             .redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText().trim()
-        if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return -1 }
+        if (!p.waitFor(20, TimeUnit.SECONDS)) {
+            p.destroyForcibly()
+            return -1
+        }
         out.lineSequence().firstNotNullOfOrNull { it.toDoubleOrNull() }?.toLong() ?: -1
     }.getOrDefault(-1)
 
@@ -26,7 +31,10 @@ actual object MediaProbe {
             "-show_entries", "stream=codec_name", "-of", "default=nw=1:nk=1", path,
         ).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText().trim().lowercase()
-        if (!p.waitFor(10, TimeUnit.SECONDS)) { p.destroyForcibly(); return null }
+        if (!p.waitFor(10, TimeUnit.SECONDS)) {
+            p.destroyForcibly()
+            return null
+        }
         out.lineSequence().firstOrNull { it.isNotBlank() }
     }.getOrNull()
 }

@@ -9,18 +9,23 @@ import com.elghazaly.grably.core.model.DownloadTask
 import java.io.File
 
 object FileActions {
-    private fun uri(context: Context, path: String) =
-        FileProvider.getUriForFile(context, context.packageName + ".files", File(path))
+    private fun uri(context: Context, path: String) = FileProvider.getUriForFile(context, context.packageName + ".files", File(path))
 
     fun share(context: Context, tasks: List<DownloadTask>) {
         val files = tasks.filter { File(it.filePath).exists() }
-        if (files.isEmpty()) { Toast.makeText(context, "File not found", Toast.LENGTH_SHORT).show(); return }
-        val intent = if (files.size == 1) Intent(Intent.ACTION_SEND)
-            .setType(files[0].mimeType)
-            .putExtra(Intent.EXTRA_STREAM, uri(context, files[0].filePath))
-        else Intent(Intent.ACTION_SEND_MULTIPLE)
-            .setType("*/*")
-            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { uri(context, it.filePath) }))
+        if (files.isEmpty()) {
+            Toast.makeText(context, "File not found", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = if (files.size == 1) {
+            Intent(Intent.ACTION_SEND)
+                .setType(files[0].mimeType)
+                .putExtra(Intent.EXTRA_STREAM, uri(context, files[0].filePath))
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE)
+                .setType("*/*")
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { uri(context, it.filePath) }))
+        }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(intent, "Share"))
     }

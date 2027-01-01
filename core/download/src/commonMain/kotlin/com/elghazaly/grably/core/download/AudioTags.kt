@@ -20,8 +20,11 @@ internal object AudioTags {
     /** "Artist - Song" (how most music uploads are named) → artist and song; otherwise just the title. */
     fun fromTitle(title: String, uploader: String? = null, cover: ByteArray?): Tags {
         val parts = title.split(" - ", " – ", " — ", limit = 2).map { it.trim() }
-        return if (parts.size == 2 && parts.all { it.isNotEmpty() } && parts[0].length <= 60) Tags(parts[1], parts[0], cover)
-        else Tags(title, uploader?.takeIf { it.isNotBlank() }, cover)
+        return if (parts.size == 2 && parts.all { it.isNotEmpty() } && parts[0].length <= 60) {
+            Tags(parts[1], parts[0], cover)
+        } else {
+            Tags(title, uploader?.takeIf { it.isNotBlank() }, cover)
+        }
     }
 
     /**
@@ -41,8 +44,14 @@ internal object AudioTags {
                 else -> false
             }
         }.getOrDefault(false)
-        if (!ok) { tmp.delete(); return false }
-        if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+        if (!ok) {
+            tmp.delete()
+            return false
+        }
+        if (!tmp.renameTo(file)) {
+            tmp.copyTo(file, overwrite = true)
+            tmp.delete()
+        }
         return true
     }
 
@@ -55,7 +64,10 @@ internal object AudioTags {
         }
         dest.outputStream().buffered().use { out ->
             out.write(id3(tags))
-            src.inputStream().use { input -> input.skip(skip); input.copyTo(out, 1 shl 16) }
+            src.inputStream().use { input ->
+                input.skip(skip)
+                input.copyTo(out, 1 shl 16)
+            }
         }
         return true
     }
@@ -63,16 +75,24 @@ internal object AudioTags {
     internal fun id3(tags: Tags): ByteArray {
         val frames = ByteArrayOutputStream()
         fun frame(id: String, body: ByteArray) = DataOutputStream(frames).run {
-            write(id.toByteArray(Charsets.ISO_8859_1)); writeInt(body.size); writeShort(0); write(body)
+            write(id.toByteArray(Charsets.ISO_8859_1))
+            writeInt(body.size)
+            writeShort(0)
+            write(body)
         }
+
         // Encoding 1 = UTF-16 with BOM, which every player reads (ID3v2.3 has no UTF-8).
         fun text(s: String) = byteArrayOf(1) + s.toByteArray(Charsets.UTF_16)
+
         // A text with a (here empty) description first: COMM, TXXX and WXXX.
         fun described(value: ByteArray, desc: String = "") = byteArrayOf(1) + desc.toByteArray(Charsets.UTF_16) + byteArrayOf(0, 0) + value
         frame("TIT2", text(tags.title))
         tags.artist?.let { frame("TPE1", text(it)) }
-        frame("COMM", byteArrayOf(1) + "eng".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0xFE.toByte(), 0xFF.toByte(), 0, 0) +
-            Branding.DESCRIPTION.toByteArray(Charsets.UTF_16))
+        frame(
+            "COMM",
+            byteArrayOf(1) + "eng".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0xFE.toByte(), 0xFF.toByte(), 0, 0) +
+                Branding.DESCRIPTION.toByteArray(Charsets.UTF_16),
+        )
         frame("TENC", text(Branding.ENCODER))
         frame("TPUB", text(Branding.DOMAIN))
         frame("TXXX", described(Branding.KEYWORDS.joinToString(", ").toByteArray(Charsets.UTF_16), "keywords"))
@@ -90,8 +110,7 @@ internal object AudioTags {
         ) + body
     }
 
-    private fun syncSafe(b: ByteArray, at: Int) =
-        ((b[at].toInt() and 0x7F) shl 21) or ((b[at + 1].toInt() and 0x7F) shl 14) or ((b[at + 2].toInt() and 0x7F) shl 7) or (b[at + 3].toInt() and 0x7F)
+    private fun syncSafe(b: ByteArray, at: Int) = ((b[at].toInt() and 0x7F) shl 21) or ((b[at + 1].toInt() and 0x7F) shl 14) or ((b[at + 2].toInt() and 0x7F) shl 7) or (b[at + 3].toInt() and 0x7F)
 
     // ---- MP4/M4A: moov/udta/meta/ilst ----
 
@@ -106,7 +125,10 @@ internal object AudioTags {
             var size = raf.readInt().toLong() and 0xFFFFFFFFL
             val type = ByteArray(4).also { raf.readFully(it) }.toString(Charsets.ISO_8859_1)
             var header = 8
-            if (size == 1L) { size = raf.readLong(); header = 16 }
+            if (size == 1L) {
+                size = raf.readLong()
+                header = 16
+            }
             if (size == 0L) size = len - at
             if (size < header || at + size > len) break
             boxes += Box(type, at, size, header)
@@ -120,7 +142,10 @@ internal object AudioTags {
         val boxes = topLevel(raf)
         val moov = boxes.lastOrNull()?.takeIf { it.type == "moov" && it.offset + it.size == raf.length() } ?: return false
         if (moov.size > 64L * 1024 * 1024 || boxes.any { it.type == "moof" }) return false
-        val moovBytes = ByteArray(moov.size.toInt()).also { raf.seek(moov.offset); raf.readFully(it) }
+        val moovBytes = ByteArray(moov.size.toInt()).also {
+            raf.seek(moov.offset)
+            raf.readFully(it)
+        }
         val newMoov = rebuildMoov(moovBytes, moov.header, ilst(tags))
         raf.seek(moov.offset)
         raf.write(newMoov)
@@ -132,7 +157,10 @@ internal object AudioTags {
         val boxes = topLevel(raf)
         val moov = boxes.firstOrNull { it.type == "moov" } ?: return false
         if (moov.size > 64L * 1024 * 1024) return false
-        val moovBytes = ByteArray(moov.size.toInt()).also { raf.seek(moov.offset); raf.readFully(it) }
+        val moovBytes = ByteArray(moov.size.toInt()).also {
+            raf.seek(moov.offset)
+            raf.readFully(it)
+        }
         val mdatAfter = boxes.any { (it.type == "mdat" || it.type == "moof") && it.offset > moov.offset }
         // Fragments that give absolute data offsets would need every moof patched; leave those files alone.
         if (boxes.any { it.type == "moof" } && fragmentsUseAbsoluteOffsets(raf, boxes.first { it.type == "moof" })) return false
@@ -147,7 +175,12 @@ internal object AudioTags {
                 val buf = ByteArray(1 shl 16)
                 var at = from
                 raf.seek(from)
-                while (at < to) { val n = raf.read(buf, 0, minOf(buf.size.toLong(), to - at).toInt()); if (n < 0) break; out.write(buf, 0, n); at += n }
+                while (at < to) {
+                    val n = raf.read(buf, 0, minOf(buf.size.toLong(), to - at).toInt())
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    at += n
+                }
             }
             copy(0, moov.offset)
             out.write(newMoov)
@@ -174,8 +207,7 @@ internal object AudioTags {
     }
 
     internal fun ilst(tags: Tags): ByteArray {
-        fun item(type: String, dataType: Int, value: ByteArray) =
-            box(type, box("data", byteArrayOf(0, 0, 0, dataType.toByte(), 0, 0, 0, 0) + value))
+        fun item(type: String, dataType: Int, value: ByteArray) = box(type, box("data", byteArrayOf(0, 0, 0, dataType.toByte(), 0, 0, 0, 0) + value))
         val items = ByteArrayOutputStream()
         items.write(item("©nam", 1, tags.title.toByteArray(Charsets.UTF_8)))
         tags.artist?.let { items.write(item("©ART", 1, it.toByteArray(Charsets.UTF_8))) }
@@ -189,13 +221,13 @@ internal object AudioTags {
         return box("ilst", items.toByteArray())
     }
 
-    private fun box(type: String, body: ByteArray): ByteArray =
-        java.nio.ByteBuffer.allocate(8 + body.size).putInt(8 + body.size).put(type.toByteArray(Charsets.ISO_8859_1)).put(body).array()
+    private fun box(type: String, body: ByteArray): ByteArray = java.nio.ByteBuffer.allocate(8 + body.size).putInt(8 + body.size).put(type.toByteArray(Charsets.ISO_8859_1)).put(body).array()
 
-    private fun int(b: ByteArray, at: Int): Long =
-        ((b[at].toLong() and 0xFF) shl 24) or ((b[at + 1].toLong() and 0xFF) shl 16) or ((b[at + 2].toLong() and 0xFF) shl 8) or (b[at + 3].toLong() and 0xFF)
+    private fun int(b: ByteArray, at: Int): Long = ((b[at].toLong() and 0xFF) shl 24) or ((b[at + 1].toLong() and 0xFF) shl 16) or ((b[at + 2].toLong() and 0xFF) shl 8) or (b[at + 3].toLong() and 0xFF)
 
-    private fun putInt(b: ByteArray, at: Int, v: Long) { for (i in 0..3) b[at + i] = (v shr (24 - 8 * i)).toByte() }
+    private fun putInt(b: ByteArray, at: Int, v: Long) {
+        for (i in 0..3) b[at + i] = (v shr (24 - 8 * i)).toByte()
+    }
 
     /** Adds [delta] to every stco/co64 entry under moov/trak/mdia/minf/stbl. */
     private fun shiftChunkOffsets(moov: ByteArray, delta: Long) {
@@ -208,14 +240,18 @@ internal object AudioTags {
                     "trak", "mdia", "minf", "stbl" -> walk(at + 8, at + size)
                     "stco" -> {
                         val n = int(moov, at + 12).toInt()
-                        for (i in 0 until n) { val p = at + 16 + 4 * i; putInt(moov, p, int(moov, p) + delta) }
+                        for (i in 0 until n) {
+                            val p = at + 16 + 4 * i
+                            putInt(moov, p, int(moov, p) + delta)
+                        }
                     }
                     "co64" -> {
                         val n = int(moov, at + 12).toInt()
                         for (i in 0 until n) {
                             val p = at + 16 + 8 * i
                             val v = (int(moov, p) shl 32) or int(moov, p + 4)
-                            putInt(moov, p, (v + delta) ushr 32); putInt(moov, p + 4, (v + delta) and 0xFFFFFFFFL)
+                            putInt(moov, p, (v + delta) ushr 32)
+                            putInt(moov, p + 4, (v + delta) and 0xFFFFFFFFL)
                         }
                     }
                 }
@@ -227,7 +263,10 @@ internal object AudioTags {
 
     /** The first fragment's tfhd says base-data-offset-present (an absolute file position). */
     private fun fragmentsUseAbsoluteOffsets(raf: RandomAccessFile, moof: Box): Boolean {
-        val bytes = ByteArray(minOf(moof.size, 4096L).toInt()).also { raf.seek(moof.offset); raf.readFully(it) }
+        val bytes = ByteArray(minOf(moof.size, 4096L).toInt()).also {
+            raf.seek(moof.offset)
+            raf.readFully(it)
+        }
         val i = (0 until bytes.size - 12).firstOrNull { String(bytes, it, 4, Charsets.ISO_8859_1) == "tfhd" } ?: return false
         return bytes[i + 7].toInt() and 0x01 != 0
     }

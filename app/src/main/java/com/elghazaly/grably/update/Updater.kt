@@ -43,8 +43,12 @@ object Updater {
      */
     @Volatile var testApiUrl: String? = null
         set(value) {
-            field = if (!BuildConfig.DEBUG) null else value?.takeIf {
-                it.startsWith("http://127.0.0.1") || it.startsWith("http://localhost")
+            field = if (!BuildConfig.DEBUG) {
+                null
+            } else {
+                value?.takeIf {
+                    it.startsWith("http://127.0.0.1") || it.startsWith("http://localhost")
+                }
             }
         }
 
@@ -68,41 +72,42 @@ object Updater {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Startup check: throttled daily, silent on failure. Manual check passes [force]. */
-    suspend fun check(context: Context, force: Boolean = false): CheckResult =
-        withContext(Dispatchers.IO) {
-            val p = prefs(context)
-            val now = System.currentTimeMillis()
-            if (!force && testApiUrl == null &&
-                now - p.getLong(KEY_LAST_CHECK, 0L) < THROTTLE_MS
-            ) return@withContext CheckResult.Skipped
-            try {
-                val url = testApiUrl
-                    ?: "https://api.github.com/repos/$REPO/releases?per_page=10"
-                val request = Request.Builder().url(url)
-                    .header("Accept", "application/vnd.github+json")
-                    .header("User-Agent", "Grably/${BuildConfig.VERSION_NAME}")
-                    .build()
-                client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        return@withContext CheckResult.Failed("HTTP ${resp.code}")
-                    }
-                    val body = resp.body?.string().orEmpty()
-                    p.edit().putLong(KEY_LAST_CHECK, now).apply()
-                    val info = pickUpdate(body)
-                        ?: return@withContext CheckResult.UpToDate
-                    if (!force && info.version == p.getString(KEY_SKIPPED, null)) {
-                        return@withContext CheckResult.Skipped
-                    }
-                    CheckResult.Available(info)
-                }
-            } catch (e: Exception) {
-                CheckResult.Failed(e.message ?: "network")
-            }
+    suspend fun check(context: Context, force: Boolean = false): CheckResult = withContext(Dispatchers.IO) {
+        val p = prefs(context)
+        val now = System.currentTimeMillis()
+        if (!force &&
+            testApiUrl == null &&
+            now - p.getLong(KEY_LAST_CHECK, 0L) < THROTTLE_MS
+        ) {
+            return@withContext CheckResult.Skipped
         }
+        try {
+            val url = testApiUrl
+                ?: "https://api.github.com/repos/$REPO/releases?per_page=10"
+            val request = Request.Builder().url(url)
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", "Grably/${BuildConfig.VERSION_NAME}")
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return@withContext CheckResult.Failed("HTTP ${resp.code}")
+                }
+                val body = resp.body?.string().orEmpty()
+                p.edit().putLong(KEY_LAST_CHECK, now).apply()
+                val info = pickUpdate(body)
+                    ?: return@withContext CheckResult.UpToDate
+                if (!force && info.version == p.getString(KEY_SKIPPED, null)) {
+                    return@withContext CheckResult.Skipped
+                }
+                CheckResult.Available(info)
+            }
+        } catch (e: Exception) {
+            CheckResult.Failed(e.message ?: "network")
+        }
+    }
 
     fun skipVersion(context: Context, version: String) {
         prefs(context).edit().putString(KEY_SKIPPED, version).apply()
@@ -184,7 +189,8 @@ object Updater {
             throw IllegalStateException("checksum mismatch")
         }
         if (!part.renameTo(target)) {
-            part.copyTo(target, overwrite = true); part.delete()
+            part.copyTo(target, overwrite = true)
+            part.delete()
         }
         verifyApk(context, target)
         target
@@ -206,15 +212,23 @@ object Updater {
     /** Package, signer and versionCode must all match/be newer than the installed app. */
     private fun verifyApk(context: Context, file: File) {
         val pm = context.packageManager
-        val flags = if (Build.VERSION.SDK_INT >= 28)
-            PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        val flags = if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
         val archive = pm.getPackageArchiveInfo(file.absolutePath, flags)
             ?: throw IllegalStateException("not an APK")
         if (archive.packageName != context.packageName) {
             throw IllegalStateException("wrong package")
         }
-        val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode
-            else @Suppress("DEPRECATION") archive.versionCode.toLong()
+        val archiveCode = if (Build.VERSION.SDK_INT >= 28) {
+            archive.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            archive.versionCode.toLong()
+        }
         if (archiveCode <= BuildConfig.VERSION_CODE) {
             throw IllegalStateException("not newer")
         }
@@ -228,7 +242,9 @@ object Updater {
         val certs: List<ByteArray> = if (Build.VERSION.SDK_INT >= 28) {
             info.signingInfo?.apkContentsSigners?.map { it.toByteArray() } ?: emptyList()
         } else {
-            @Suppress("DEPRECATION") info.signatures?.map { it.toByteArray() } ?: emptyList()
+            @Suppress("DEPRECATION")
+            info.signatures?.map { it.toByteArray() }
+                ?: emptyList()
         }
         return certs.map { cert ->
             MessageDigest.getInstance("SHA-256").digest(cert)
@@ -236,8 +252,7 @@ object Updater {
         }.toSet()
     }
 
-    fun canInstall(context: Context): Boolean =
-        Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+    fun canInstall(context: Context): Boolean = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
     /** Open Grably's page in Android's install-permission settings (one toggle). */
     fun openInstallPermissionSettings(context: Context) {
@@ -251,7 +266,9 @@ object Updater {
     /** Hand the verified APK to Android's installer; user confirms there. */
     fun install(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(
-            context, "${context.packageName}.files", file,
+            context,
+            "${context.packageName}.files",
+            file,
         )
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")

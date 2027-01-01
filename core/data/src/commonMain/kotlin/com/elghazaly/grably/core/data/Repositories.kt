@@ -28,6 +28,7 @@ interface MediaRepository {
     suspend fun channelTab(url: String, tab: com.elghazaly.grably.core.model.ChannelTab, page: Any? = null): Page<MediaItem>
     suspend fun playlist(url: String, page: Any? = null): PlaylistDetails
     fun canExtract(url: String): Boolean
+
     /** VIDEO/CHANNEL/PLAYLIST when the URL is a supported page, null otherwise. */
     fun linkKind(url: String): com.elghazaly.grably.core.model.ItemKind?
 }
@@ -46,8 +47,10 @@ interface LibraryRepository {
     suspend fun savePosition(id: Long, positionMs: Long)
     suspend fun addLocalFile(task: DownloadTask): Long
     val deletedHistory: Flow<List<com.elghazaly.grably.core.model.DeletedDownload>>
+
     /** Adds media files found in the download folder that aren't in the library yet (e.g. after reinstalling). Returns how many. */
     suspend fun importFolder(dir: String): Int
+
     /**
      * Moves finished downloads whose file is gone from the device (deleted in another app, a file manager…) into the
      * deleted history, so they can be downloaded again. Returns how many.
@@ -90,10 +93,16 @@ interface PlaybackHistoryRepository {
     /** Most recently opened first. */
     val entries: Flow<List<com.elghazaly.grably.core.model.PlayHistoryEntry>>
     suspend fun all(): List<com.elghazaly.grably.core.model.PlayHistoryEntry>
+
     /** Remembers [positionMs] for [key]; [opened] also marks it as just opened (for eviction order). */
     suspend fun save(
-        key: String, title: String, positionMs: Long, durationMs: Long, opened: Boolean = false,
-        thumbnail: String? = null, uploader: String? = null,
+        key: String,
+        title: String,
+        positionMs: Long,
+        durationMs: Long,
+        opened: Boolean = false,
+        thumbnail: String? = null,
+        uploader: String? = null,
     )
     suspend fun clear()
     suspend fun remove(keys: List<String>)
@@ -115,8 +124,10 @@ interface SavedVideosRepository {
 interface GalleryRepository {
     /** Null until the first page has loaded; afterwards grows page by page until [GalleryLibrary.complete]. */
     val library: StateFlow<GalleryLibrary?>
+
     /** Starts loading (if not yet) and watching for changes. Call again after permissions change. */
     fun load(force: Boolean = false)
+
     /**
      * MediaStore id of the file at [path], scanning it into MediaStore first when it isn't there yet (a download that
      * finished moments ago). Null when the file is outside MediaStore's reach (app-private storage) or unreadable.
