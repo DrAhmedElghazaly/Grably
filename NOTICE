@@ -1,0 +1,24 @@
+Grably
+Copyright (C) 2026 Ahmed Elghazaly (AhmedElghazaly)
+
+Grably is a fork of N-Tube (https://github.com/nadimsheikhofficial67-png/N-Tube),
+Copyright (C) 2026 MD Nadim Mahmud (N Studio).
+
+Grably is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License. See the LICENSE file for the full text.
+
+Grably is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+TRADEMARKS
+----------
+The name "N Tube", "N Downloader", "N Studio", and the N Tube Cat logo are
+trademarks / brand assets of MD Nadim Mahmud. They are NOT used in Grably and
+no permission is granted to use them. Grably's name, icon, and package
+(com.elghazaly.grably) are separate. Anyone redistributing a modified version
+of Grably must keep this notice, license the whole work under GPL-3.0, and
+must not present it as the official Grably build.
+
+Third-party components are listed in THIRD_PARTY_LICENSES.md.
