@@ -12,6 +12,7 @@ import com.elghazaly.grably.core.data.MediaRepository
 import com.elghazaly.grably.core.data.SettingsRepository
 import com.elghazaly.grably.core.database.DownloadDao
 import com.elghazaly.grably.core.database.DownloadEntity
+import com.elghazaly.grably.core.database.asModel
 import com.elghazaly.grably.core.extractor.UniversalExtractor
 import com.elghazaly.grably.core.model.ContentType
 import com.elghazaly.grably.core.model.DownloadLater
@@ -140,7 +141,23 @@ internal class DesktopDownloadEngine(
     }
 
     override suspend fun findExisting(request: DownloadRequest): DownloadTask? {
-        // Never block or warn on re-downloads / double downloads.
+        // Same video, same quality, already saved or still downloading (see Android engine).
+        val title = request.title.replace(Regex("^\\d+-\\s*"), "").takeIf { it.isNotBlank() }
+        val host = Urls.host(request.pageUrl)
+        val file = Urls.mediaFileKey(request.url)
+        val pages = buildList {
+            request.pageUrl?.let { add(it) }
+            Urls.youtubeVideoId(request.pageUrl ?: request.url)?.let { id ->
+                add("https://www.youtube.com/watch?v=$id")
+                add("https://youtu.be/$id")
+                add("https://www.youtube.com/shorts/$id")
+                add("https://music.youtube.com/watch?v=$id")
+            }
+        }.distinct()
+        for (page in pages) {
+            dao.findSame(page, title, host, request.quality, file)?.let { return it.asModel() }
+        }
+        if (pages.isEmpty()) dao.findSame(null, title, host, request.quality, file)?.let { return it.asModel() }
         return null
     }
 

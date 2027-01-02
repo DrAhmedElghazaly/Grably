@@ -42,6 +42,9 @@ class BulkDownloader(
     /** Links already given their one automatic second try. */
     private val retried = java.util.Collections.synchronizedSet(HashSet<Long>())
 
+    /** Jobs the user explicitly said "download duplicates too" for (in-memory; a restart reverts to skipping). */
+    private val forceJobs = java.util.Collections.synchronizedSet(HashSet<Long>())
+
     /** Every bulk, newest first, with its links. */
     val jobs: Flow<List<BulkJob>> = combine(dao.observeJobs(), dao.observeAllItems()) { jobs, items ->
         val byJob = items.groupBy { it.jobId }
@@ -109,8 +112,32 @@ class BulkDownloader(
         numbered: Boolean = false,
         subtitleLanguages: List<String> = emptyList(),
         audioTrackLabel: String? = null,
+        forceDuplicates: Boolean = false,
     ) {
-        scope.launch { startNow(name, urls, quality, positions, numbered, subtitleLanguages, audioTrackLabel) }
+        scope.launch {
+            startNow(name, urls, quality, positions, numbered, subtitleLanguages, audioTrackLabel, forceDuplicates)
+        }
+    }
+
+    /** Which of [urls] are already downloaded at [quality] (playlist pre-check for the skip dialog). */
+    suspend fun existingUrls(urls: List<String>, quality: BatchQuality): List<String> {
+        val label = when (quality) {
+            BatchQuality.AUDIO -> null // audio quality labels vary; page match below still uses title-less check
+            BatchQuality.BEST -> null
+            else -> "${quality.height}p"
+        }
+        return urls.filter { url ->
+            downloads.findExisting(
+                com.elghazaly.grably.core.model.DownloadRequest(
+                    title = "",
+                    url = url,
+                    ext = "mp4",
+                    mimeType = "video/mp4",
+                    pageUrl = url,
+                    quality = label,
+                ),
+            ) != null
+        }
     }
 
     private suspend fun startNow(
@@ -121,6 +148,7 @@ class BulkDownloader(
         numbered: Boolean,
         subtitleLanguages: List<String>,
         audioTrackLabel: String?,
+        forceDuplicates: Boolean = false,
     ): Long {
         val title = name.trim().ifBlank { "Bulk " + java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US).format(java.util.Date()) }
         val jobId = dao.insertJob(
@@ -147,6 +175,7 @@ class BulkDownloader(
                 )
             },
         )
+        if (forceDuplicates) forceJobs.add(jobId)
         com.elghazaly.grably.core.common.GrablyLog.i("Bulk", "start job=$jobId items=${urls.size} quality=$quality")
         dao.items(jobId).forEach { queue.send(it.id) }
         return jobId
@@ -225,7 +254,7 @@ class BulkDownloader(
             val name = if (chosen.size > 1) "$base (${i + 1})" else base
             val request = o.toRequest(name, found.pageUrl ?: item.link, o.thumbnail ?: found.thumbnail, found.durationSec, found.headers)
                 .copy(folder = job.folder, subtitleLanguages = subs)
-            val same = downloads.findExisting(request)
+            val same = if (job.id in forceJobs) null else downloads.findExisting(request)
             if (same != null) existing = same.id else added = downloads.enqueue(request)
         }
         dao.updateItem(

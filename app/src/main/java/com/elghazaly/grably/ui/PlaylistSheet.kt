@@ -58,6 +58,7 @@ import com.elghazaly.grably.core.downloadsheet.SheetTarget
 import com.elghazaly.grably.core.model.AppSettings
 import com.elghazaly.grably.core.model.MediaItem
 import com.elghazaly.grably.core.ui.Thumbnail
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /** Quality choices in the playlist sheet: the six standard heights, Best, and audio-only. */
@@ -110,6 +111,43 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
 
     // Total-size estimate for the chip: first video's bytes/sec at this quality × selected duration.
     var bytesPerSec by remember(url) { mutableStateOf(0.0) }
+    // Duplicates in the picked videos: ask skip / download again before queueing.
+    var dupPrompt by remember(url) { mutableStateOf<Int?>(null) }
+    fun startBulk(chosen: List<Int>, forceDuplicates: Boolean) {
+        val list = videos ?: return
+        quality.height?.takeIf { it != Int.MAX_VALUE }?.let { SessionQuality.height = it }
+        bulk.start(
+            name = title.ifBlank { str.playlist },
+            urls = chosen.map { list[it].url },
+            quality = quality,
+            positions = chosen,
+            numbered = true,
+            subtitleLanguages = if (appSettings.autoSubtitles) listOf("@auto") else emptyList(),
+            forceDuplicates = forceDuplicates,
+        )
+        Toast.makeText(context, str.addedToDownloads, Toast.LENGTH_SHORT).show()
+        onDismiss()
+        onStarted()
+    }
+    dupPrompt?.let { n ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { dupPrompt = null },
+            title = { Text(str.alreadyDownloaded) },
+            text = { Text(str.duplicatesFound(n)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dupPrompt = null
+                    startBulk(picked.sorted(), false)
+                }) { Text(str.skipDuplicates) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    dupPrompt = null
+                    startBulk(picked.sorted(), true)
+                }) { Text(str.downloadAgain) }
+            },
+        )
+    }
     LaunchedEffect(videos, quality) {
         val first = videos?.firstOrNull() ?: return@LaunchedEffect
         val r = runCatching { links.resolve(first.url) }.getOrNull() ?: return@LaunchedEffect
@@ -261,18 +299,14 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
                                 .pressable(scaleDown = 0.95f) {
                                     val chosen = picked.sorted()
                                     if (chosen.isEmpty()) return@pressable
-                                    quality.height?.takeIf { it != Int.MAX_VALUE }?.let { SessionQuality.height = it }
-                                    bulk.start(
-                                        name = title.ifBlank { str.playlist },
-                                        urls = chosen.map { list[it].url },
-                                        quality = quality,
-                                        positions = chosen,
-                                        numbered = true,
-                                        subtitleLanguages = if (appSettings.autoSubtitles) listOf("@auto") else emptyList(),
-                                    )
-                                    Toast.makeText(context, str.addedToDownloads, Toast.LENGTH_SHORT).show()
-                                    onDismiss()
-                                    onStarted()
+                                    scope.launch {
+                                        val existing = bulk.existingUrls(chosen.map { list[it].url }, quality)
+                                        if (existing.isEmpty()) {
+                                            startBulk(chosen, false)
+                                        } else {
+                                            dupPrompt = existing.size
+                                        }
+                                    }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                         ) {

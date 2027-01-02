@@ -145,7 +145,26 @@ internal class DownloadEngine(
     }
 
     override suspend fun findExisting(request: DownloadRequest): com.elghazaly.grably.core.model.DownloadTask? {
-        // Never block or warn on re-downloads / double downloads; enqueueLocked auto-numbers filenames cleanly.
+        // Same video, same quality, already saved or still downloading: the sheet asks
+        // "already downloaded" and bulk/playlist skips it instead of silently re-downloading.
+        val title = request.title.replace(Regex("^\\d+-\\s*"), "").takeIf { it.isNotBlank() }
+        val host = Urls.host(request.pageUrl)
+        val file = Urls.mediaFileKey(request.url)
+        val pages = buildList {
+            request.pageUrl?.let { add(it) }
+            // The same YouTube video arrives as watch / youtu.be / shorts / music links
+            // depending on the entry point (paste, share, Morphe external, playlist).
+            Urls.youtubeVideoId(request.pageUrl ?: request.url)?.let { id ->
+                add("https://www.youtube.com/watch?v=$id")
+                add("https://youtu.be/$id")
+                add("https://www.youtube.com/shorts/$id")
+                add("https://music.youtube.com/watch?v=$id")
+            }
+        }.distinct()
+        for (page in pages) {
+            dao.findSame(page, title, host, request.quality, file)?.let { return it.asModel() }
+        }
+        if (pages.isEmpty()) dao.findSame(null, title, host, request.quality, file)?.let { return it.asModel() }
         return null
     }
 

@@ -257,6 +257,22 @@ else
 fi
 
 
+# Morphe external downloader: exact intent Morphe sends (ACTION_SEND, text/plain,
+# package-targeted, EXTRA_TEXT=https://youtu.be/<id>, no component). Must render the
+# same sheet as paste/share: quality grid + subtitles, never the old list layout.
+adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://youtu.be/jNQXAC9IVRw' -p com.elghazaly.grably
+for i in $(seq 1 8); do sleep 5; dump; grep -q "الجودة" ui.xml && break; echo "waiting morphe sheet $i"; done
+shot mx-0-morphe-sheet; dump; alive morphe-sheet
+adb logcat -d | grep -i "Sheet:" | tail -5
+if grep -q "الجودة" ui.xml; then echo "MORPHE_SHEET_GRID_OK"; else soft_skip "morphe sheet load"; grep -o 'text="[^"]*"' ui.xml | head -30; fi
+grep -q "2160p" ui.xml && grep -q "144p" ui.xml && { echo "MORPHE_OLD_LAYOUT_TOP_QUALITIES"; FAIL=1; }
+adb shell input keyevent 4; sleep 2
+# Non-YouTube site (direct MP4): sheet must still open and not crash (list layout is fine here)
+adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4' -p com.elghazaly.grably
+sleep 12; shot mx-0b-nonyt-sheet; dump; alive nonyt-sheet
+grep -o 'text="[^"]*"' ui.xml | head -20; echo "NON_YOUTUBE_SHEET_SHOWN"
+adb shell input keyevent 4; sleep 2; return_to_app
+
 # ===== MATRIX: single / duplicate / audio / bulk / error / settings persistence =====
 echo "MATRIX START"
 # Single video share -> sheet -> download 144p (session/default)

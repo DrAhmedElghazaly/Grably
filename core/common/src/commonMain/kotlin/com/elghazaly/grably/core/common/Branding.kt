@@ -17,6 +17,6 @@ object Branding {
 
     val KEYWORDS = listOf(APP, "video downloader", "YouTube downloader")
 
-    /** "Song (720p)" → "Song (720p) - Grably"; a name that already ends with it is left alone. */
-    fun fileName(base: String): String = if (base.endsWith(FILE_SUFFIX)) base else base + FILE_SUFFIX
+    /** File names stay clean: "Song (720p)" is saved exactly like that, no app-name suffix. */
+    fun fileName(base: String): String = base.removeSuffix(FILE_SUFFIX)
 }

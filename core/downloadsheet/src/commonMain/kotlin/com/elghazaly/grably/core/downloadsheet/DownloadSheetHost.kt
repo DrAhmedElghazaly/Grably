@@ -151,7 +151,8 @@ fun DownloadSheetHost(
         }
     }
 
-    val downloadNow = start@{ o: DownloadOption ->
+    var playlistDup by remember(t) { mutableStateOf<Pair<Int, DownloadOption>?>(null) }
+    val downloadNow = start@{ o: DownloadOption, forceDuplicates: Boolean ->
         userPickedHeight?.let { SessionQuality.height = it }
         if (playlist != null) {
             val quality = when {
@@ -167,6 +168,7 @@ fun DownloadSheetHost(
                 numbered = true,
                 subtitleLanguages = pickedSubs.toList(),
                 audioTrackLabel = selectedAudioTrack?.label,
+                forceDuplicates = forceDuplicates,
             )
             toast.show(str.addedToDownloads)
             controller.dismiss()
@@ -208,7 +210,19 @@ fun DownloadSheetHost(
         scope.launch {
             // A cut is its own file: no "already downloaded" question.
             val existing = if (cut != null || playlist != null) null else vm.existing(o)
-            if (existing != null) duplicate = existing to o else downloadNow(o)
+            if (playlist != null) {
+                val quality = when {
+                    o.kind == FormatKind.AUDIO -> BatchQuality.AUDIO
+                    o.height > 0 -> BatchQuality.entries.firstOrNull { it.height == o.height } ?: BatchQuality.BEST
+                    else -> BatchQuality.BEST
+                }
+                val existingUrls = bulk.existingUrls(playlist.urls, quality)
+                if (existingUrls.isEmpty()) downloadNow(o, false) else playlistDup = existingUrls.size to o
+            } else if (existing != null) {
+                duplicate = existing to o
+            } else {
+                downloadNow(o, false)
+            }
         }
         Unit
     }
@@ -222,9 +236,28 @@ fun DownloadSheetHost(
             },
             onDownloadAgain = {
                 duplicate = null
-                downloadNow(option)
+                downloadNow(option, true)
             },
             onDismiss = { duplicate = null },
+        )
+    }
+    playlistDup?.let { (n, option) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { playlistDup = null },
+            title = { Text(str.alreadyDownloaded) },
+            text = { Text(str.duplicatesFound(n)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    playlistDup = null
+                    downloadNow(option, false)
+                }) { Text(str.skipDuplicates) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    playlistDup = null
+                    downloadNow(option, true)
+                }) { Text(str.downloadAgain) }
+            },
         )
     }
     // A sensible choice is ready: ~720p video (or the best below it), else the first format.
@@ -234,7 +267,17 @@ fun DownloadSheetHost(
         userPickedHeight = if (o.kind == FormatKind.VIDEO && o.height > 0) o.height else null
     }
     val musicOnly = (t as? SheetTarget.Page)?.audioOnly == true
-    val isYouTube = com.elghazaly.grably.core.common.Urls.platformOf(ui.pageUrl ?: (t as? SheetTarget.Page)?.url) == com.elghazaly.grably.core.common.Platform.YOUTUBE
+    val platform = com.elghazaly.grably.core.common.Urls.platformOf(ui.pageUrl ?: (t as? SheetTarget.Page)?.url)
+    val isYouTube = platform == com.elghazaly.grably.core.common.Platform.YOUTUBE
+    // Entry-point audit log (paste / share / Morphe external): which door, which layout.
+    LaunchedEffect(t, ui.pageUrl, ui.options.size) {
+        if (ui.options.isNotEmpty()) {
+            com.elghazaly.grably.core.common.GrablyLog.i(
+                "Sheet",
+                "target=$t pageUrl=${ui.pageUrl} platform=$platform isYouTube=$isYouTube options=${ui.options.size}",
+            )
+        }
+    }
     // Formats of one video get an MP3 choice too (a post's photos and videos don't).
     val options = remember(ui.options, ui.items, ui.durationSec, musicOnly) {
         val base = if (ui.items) ui.options else withMp3(ui.options, ui.durationSec)
@@ -349,13 +392,18 @@ fun DownloadSheetHost(
                             }
                         }
                         else -> {
-                            // Flow-style 3-column quality grid for YouTube videos (Screenshot 11); list layout for Music & other sites.
+                            // One quality grid for every video whose heights are known, whatever site or
+                            // entry point (paste, share, Morphe external). The old list layout remains only
+                            // for music-only and unknown-height files (e.g. Facebook SD/HD), where a
+                            // height grid would lie. Layout must never depend on platform detection:
+                            // a missed detection used to render the pre-fix sheet (top qualities,
+                            // unsorted audio, no subtitles) from Morphe's external-downloader intent.
                             val list = if (all) ordered(choices) else quickPicks(choices)
                             val videoAll = ordered(
                                 choices,
                             ).filter { it.kind == FormatKind.VIDEO }.distinctBy { it.height }.sortedByDescending { it.height }
                             val audioQuick = audioChips(choices)
-                            if (isYouTube && !musicOnly && !all && videoAll.isNotEmpty()) {
+                            if (!musicOnly && !all && videoAll.isNotEmpty() && videoAll.all { it.height > 0 }) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                                     Text(
                                         str.quality,
