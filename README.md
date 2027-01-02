@@ -4,7 +4,7 @@
 
 # Grably
 
-**حمّل الفيديو والصوت بسرعة — واعرف الحجم قبل ما تبدأ. بدون إعلانات، بدون زحمة، 4 ميجا بس.**
+**بديل مفتوح المصدر لـ SnapTube بنفس قوته — بدون إعلانات، بدون زحمة، 4 ميجا بس**
 
 تطبيق أندرويد خفيف مفتوح المصدر لتحميل الفيديوهات والصوتيات من يوتيوب ومواقع أخرى،
 بأحجام واضحة لكل جودة قبل التحميل، وبدون إعلانات أو مميزات زائدة.
@@ -31,7 +31,7 @@
 
 ## التنزيل والتثبيت
 
-1. نزّل أحدث ملف APK من صفحة [Releases](../../releases) — نسخة `arm64-v8a` تناسب أغلب الهواتف الحديثة.
+1. نزّل ملف `Grably_v1.4.4.apk` من صفحة [Releases](../../releases).
 2. افتح الملف على هاتفك، واسمح بالتثبيت من هذا المصدر إذا طلب النظام ذلك.
 3. ثبّت التطبيق وافتحه، ثم الصق رابط الفيديو أو شاركه إلى Grably من أي تطبيق آخر.
 
@@ -169,7 +169,7 @@ three-page flow: Download · Downloads · Settings.
 
 ### Download
 
-Get the latest APK from [Releases](../../releases) (`arm64-v8a` fits most modern phones),
+Get `Grably_v1.4.4.apk` from [Releases](../../releases),
 open it, allow installation from that source if Android asks, and install.
 Then paste a link into Grably or share one to it from another app.
 Grably is not on Google Play; official builds come only from this repository's Releases.
